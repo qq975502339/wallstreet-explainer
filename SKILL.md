@@ -221,7 +221,8 @@ node scripts/render.mjs --dir <片子目录> --video --h 720
 | `subtitle_wrap.py` | 字幕语义断句：`preview` 预览短行换行、`apply` 写入 `timeline.json` 的 `sub_chunks`（`film_base.js` 默认也内置语义断句，不拆数字与英文词组） |
 | `face_guard.py` | 主持人人脸保护：`detect` 用 OpenCV 自动算出 `faceY` 和左右安全挂墙区，`check` 检出 `film.js` 挂墙元素压脸并给避让坐标 |
 | `match_shots.py` | 台词规则预匹配器：扫 `script.json` 命中 17+ 类台词信号，自动产出带 `@句id:词` 锚点、横/竖屏候选场景、主持人机位与音效卡点的 `director_draft.md` |
-| `build_atlas.py` | 生成本地离线交互式选景词典与开工单网页 `kit/gallery/atlas.html`（含横竖屏/道具画风筛选、“别用在”避坑红线与提示词购物车） |
+| `build_atlas.py` | 生成本地离线交互式选景词典与开工单网页 `kit/gallery/atlas.html`（横屏 161 / 竖屏 129 / 道具画风 20 / 通用 `fx` 效果 6，全带实渲图、“别用在”避坑红线与提示词购物车） |
+| `render_ext_gallery.mjs` | 批量实渲 `kit/ext_*.js` 全部 120 个扩展组件的横屏（120 张）与竖屏（95 张）样张，并导出 `kit/ext_meta.json` |
 | `strip.py` | 连续帧拼图：一个动作 8 张，查静帧看不出来的穿帮；也用来拆参考片的动作 |
 | `audit.py` | 成片像素质检：视频抽帧 vs 同时刻静帧逐块比差，抓"静帧正常视频坏"；flagged 必须 0 或每条能解释，并排图 out/audit/flagged.jpg |
 | `sheet.py` | `--stills` 渲出来的单帧拼成联系表：`python sheet.py <单帧目录> <输出.jpg> <列数> <每格宽> t1,t2,…`；和参考片并排对照用 |

@@ -106,7 +106,7 @@ HORIZ_SCENES = [
     {'id': 'quote', 'name': '当事人原话卡', 'group': '人物', 'img': 'quote.jpg',
      'use': '引用关键人物的一句真实原话（无可用原声视频时），高亮核心词',
      'avoid': '严禁编造或改写“大概意思”当原话！必须逐字核对出处', 'params': 'text, who, hl'},
-    {'id': 'host', 'name': '真人口播层 (host.js)', 'group': '人物', 'img': '00_sheet.jpg',
+    {'id': 'host', 'name': '真人口播层 (host.js)', 'group': '人物', 'img': 'host.jpg',
      'use': '真人口播全屏景别跳（zoom）、身后挂墙（items）、换织物世界（swap）、圆窗/竖窗',
      'avoid': '口播帧率必须按原片抽帧；挂墙卡片别压人脸（先用 face_guard.py 检查）', 'params': 'zoom, items, swap, host:pip|window'},
 
@@ -197,6 +197,47 @@ VPRO_SCENES = [
 ]
 
 
+# 通用画面效果层 fx（浓缩自 21 个滤镜与手感，任何横竖屏场景都能直接挂）
+FX_EFFECTS = [
+    {
+        'id': 'focus-pull', 'name': '拉焦对焦', 'code': "fx: 'focus-pull'",
+        'img': 'footage.jpg',
+        'use': '像电影镜头拧对焦环：画面先柔和虚化再拉清，适合开场或切入新话题',
+        'avoid': '不要每镜都加，只在切大段落或开场前 1 秒用',
+    },
+    {
+        'id': 'spotlight', 'name': '局部聚光', 'code': "fx: {kind:'spotlight', x:960, y:440, r:280}",
+        'img': 'article.jpg',
+        'use': '四周柔和压暗，只打亮画面里最关键的一块，直接把观众眼神钉过去',
+        'avoid': '画面本身已经很暗、只有一个元素居中时没必要再加',
+    },
+    {
+        'id': 'bw', 'name': '黑白 / 回忆调色', 'code': "fx: 'bw'  或  fx: 'vintage'",
+        'img': 'footage.jpg',
+        'use': '画面平滑褪色成黑白纪实感或冷调复古回忆，讲历史往事、情绪转折极有质感',
+        'avoid': '不要在需要靠红绿涨跌色区分的数据图表上用黑白',
+    },
+    {
+        'id': 'glass', 'name': '毛玻璃底板', 'code': "fx: 'glass'",
+        'img': 'montage.jpg',
+        'use': '在杂乱的实拍画面上垫一块柔焦毛玻璃，让前面的文字、金句或数字清晰好读',
+        'avoid': '纯深蓝/石墨织物底上不需要再叠毛玻璃',
+    },
+    {
+        'id': 'frame', 'name': '描边装裱', 'code': "fx: 'frame'",
+        'img': 'number.jpg',
+        'use': '沿画面四周细线一笔画出一圈暖金精致边框，增加纪录片与封面级仪式感',
+        'avoid': '不要和繁杂的多窗格拼图叠加，避免线条太多显得乱',
+    },
+    {
+        'id': 'sweep', 'name': '克制扫光亮相', 'code': "fx: 'sweep'",
+        'img': 'number.jpg',
+        'use': '一道克制的斜向暖金高光轻轻划过主角，适合重磅大数字或品牌标题亮相',
+        'avoid': '一条片最多用 1–2 次，切忌像网游广告一样反复闪光',
+    },
+]
+
+
 def slice_vpro_previews():
     """从仓库已有的竖屏拼图（frames.jpg 8 格 + gallery12.jpg 2×6 格）自动裁出 20 张单组件预览图到 kit/gallery/vpro/。"""
     from PIL import Image
@@ -237,6 +278,13 @@ def slice_vpro_previews():
             im.crop((x0, y0, min(W, x1), min(H, y1))).save(out_dir / f'{cid}.jpg', quality=92)
 
 
+def load_ext_meta() -> list:
+    p = ROOT / 'kit' / 'ext_meta.json'
+    if not p.is_file():
+        return []
+    return json.loads(p.read_text(encoding='utf-8-sig'))
+
+
 def load_prop_styles() -> list:
     p = ROOT / 'kit' / 'prop_styles.json'
     if not p.is_file():
@@ -248,13 +296,41 @@ def load_prop_styles() -> list:
 def build_html() -> str:
     slice_vpro_previews()
     props = load_prop_styles()
+    ext_meta = load_ext_meta()
+
+    horiz_items = list(HORIZ_SCENES)
+    for m in ext_meta:
+        horiz_items.append({
+            'id': m['id'],
+            'name': m['name'] + (' [横屏专属]' if m.get('horizOnly') else ''),
+            'group': '扩展 · ' + m['group'],
+            'img': f'ext/{m["id"]}.jpg',
+            'use': m['use'],
+            'avoid': m['avoid'],
+            'params': m.get('params', ''),
+        })
+
     vpro_items = []
     for sc in VPRO_SCENES:
         img_rel = f'vpro/{sc["id"]}.jpg' if (ROOT / 'kit' / 'gallery' / 'vpro' / f'{sc["id"]}.jpg').is_file() else ''
         vpro_items.append({**sc, 'img': img_rel})
+    for m in ext_meta:
+        if m.get('horizOnly'):
+            continue
+        vpro_items.append({
+            'id': m['id'],
+            'name': m['name'],
+            'group': '扩展 · ' + m['group'],
+            'img': f'ext_v/{m["id"]}.jpg',
+            'use': m['use'],
+            'avoid': m['avoid'],
+            'params': m.get('params', ''),
+        })
+
     payload = {
-        'horiz': HORIZ_SCENES,
+        'horiz': horiz_items,
         'vpro': vpro_items,
+        'fx': FX_EFFECTS,
         'props': [
             {
                 'id': x['id'],
@@ -324,6 +400,27 @@ main {{ padding: 22px 0; }}
 .thumb img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
 .thumb.vpro img {{ object-fit: contain; }}
 .thumb.prop img {{ object-fit: contain; max-height: 100%; max-width: 100%; }}
+/* 实时 fx 动态演示舞台 */
+.fx-stage {{ position: relative; aspect-ratio: 16/9; background: #0a0c10; overflow: hidden; }}
+.fx-stage .fx-img {{ width: 100%; height: 100%; object-fit: cover; display: block; transition: filter .6s ease, transform .6s ease; }}
+.fx-stage.fx-off .fx-img {{ filter: none !important; transform: none !important; animation: none !important; }}
+.fx-stage.fx-off .fx-over {{ opacity: 0 !important; animation: none !important; }}
+.fx-over {{ position: absolute; inset: 0; pointer-events: none; }}
+.fx-tag {{ position: absolute; right: 10px; top: 10px; z-index: 6; font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(10,12,16,.82); color: #8be2aa; border: 1px solid rgba(105,201,143,.4); }}
+.fx-stage.fx-off .fx-tag {{ color: var(--muted); border-color: var(--line); }}
+@keyframes fxFocus {{ 0%, 15% {{ filter: blur(11px); transform: scale(1.06); }} 48%, 88% {{ filter: blur(0px); transform: scale(1); }} 100% {{ filter: blur(11px); transform: scale(1.06); }} }}
+@keyframes fxBw {{ 0%, 15% {{ filter: saturate(1) contrast(1); }} 48%, 85% {{ filter: saturate(0) contrast(1.1); }} 100% {{ filter: saturate(1) contrast(1); }} }}
+@keyframes fxSpot {{ 0%, 12% {{ opacity: 0; }} 35%, 85% {{ opacity: 1; }} 100% {{ opacity: 0; }} }}
+@keyframes fxGlass {{ 0%, 12% {{ opacity: 0; transform: translate(-50%,-46%) scale(.96); }} 35%, 85% {{ opacity: 1; transform: translate(-50%,-50%) scale(1); }} 100% {{ opacity: 0; transform: translate(-50%,-46%) scale(.96); }} }}
+@keyframes fxFrameDraw {{ 0%, 10% {{ stroke-dashoffset: 1; }} 48%, 88% {{ stroke-dashoffset: 0; }} 100% {{ stroke-dashoffset: 1; }} }}
+@keyframes fxSweepRun {{ 0%, 18% {{ transform: translateX(-80%) skewX(-24deg); opacity: 0; }} 32% {{ opacity: 1; }} 68% {{ transform: translateX(130%) skewX(-24deg); opacity: 0; }} 100% {{ transform: translateX(130%) skewX(-24deg); opacity: 0; }} }}
+.fx-focus-pull .fx-img {{ animation: fxFocus 3.4s ease-in-out infinite; }}
+.fx-bw .fx-img {{ animation: fxBw 3.6s ease-in-out infinite; }}
+.fx-spotlight .fx-spot-mask {{ background: radial-gradient(circle 78px at 52% 46%, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 56%, rgba(4,6,10,.78) 100%); animation: fxSpot 3.6s ease-in-out infinite; }}
+.fx-glass .fx-glass-card {{ position: absolute; left: 50%; top: 50%; width: 72%; height: 54%; border-radius: 12px; background: rgba(16,20,28,.48); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(223,180,95,.48); box-shadow: 0 12px 32px rgba(0,0,0,.45); display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 16px; letter-spacing: .04em; animation: fxGlass 3.6s ease-in-out infinite; }}
+.fx-glass .fx-glass-card small {{ font-size: 11px; color: var(--gold); font-weight: 500; margin-bottom: 4px; }}
+.fx-frame svg rect {{ stroke: #dfb45f; stroke-width: 2.5; fill: none; stroke-dasharray: 1 1; animation: fxFrameDraw 3.6s ease-in-out infinite; }}
+.fx-sweep .fx-sweep-bar {{ position: absolute; inset: -25%; background: linear-gradient(90deg, rgba(232,207,134,0) 36%, rgba(232,207,134,.55) 50%, rgba(232,207,134,0) 64%); animation: fxSweepRun 2.8s ease-in-out infinite; }}
 .badge {{ position: absolute; left: 10px; top: 10px; background: rgba(10,12,16,.8); color: var(--gold); font-size: 11px; padding: 2px 8px; border-radius: 6px; border: 1px solid rgba(223,180,95,.35); }}
 .body {{ padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }}
 .head {{ display: flex; align-items: center; justify-content: space-between; gap: 8px; }}
@@ -370,9 +467,10 @@ main {{ padding: 22px 0; }}
     </div>
     <nav class="tabs">
       <button class="tab active" data-tab="brief">01 快速开工单</button>
-      <button class="tab" data-tab="horiz">02 横屏场景（{len(HORIZ_SCENES)}）</button>
-      <button class="tab" data-tab="vpro">03 竖屏场景（{len(VPRO_SCENES)}）</button>
+      <button class="tab" data-tab="horiz">02 横屏场景（{len(horiz_items)}）</button>
+      <button class="tab" data-tab="vpro">03 竖屏场景（{len(vpro_items)}）</button>
       <button class="tab" data-tab="props">04 道具画风（{len(props)}）</button>
+      <button class="tab" data-tab="fx">05 画面效果 fx（{len(FX_EFFECTS)}）</button>
     </nav>
   </div>
 </header>
@@ -447,7 +545,7 @@ main {{ padding: 22px 0; }}
 
   <section id="tab-vpro" class="panel">
     <div class="banner-tip">
-      <span>竖屏 9:16 新片默认优先用 <b>20 个精装 vp- 组件</b>，同时可自由混用 <b>14 个 v- 独有补充场景</b>（共 34 个，全带实渲预览图）。</span>
+      <span>竖屏 9:16 共收录 <b>{len(vpro_items)} 个场景</b>（20 个精装 vp- + 14 个 v- 补充 + 79 个自适应华尔街扩展组件），全部带实渲预览图。</span>
       <button class="btn" style="flex:0 0 auto" onclick="openImg('../../examples/vpro-gallery/gallery12.jpg')">查看 12 组件合集样张</button>
     </div>
     <div class="toolbar">
@@ -467,6 +565,13 @@ main {{ padding: 22px 0; }}
       </div>
     </div>
     <div class="grid" id="props-grid"></div>
+  </section>
+
+  <section id="tab-fx" class="panel">
+    <div class="banner-tip">
+      <span>这 <b>6 种通用画面效果（fx）</b>不是独立场景，可以像调料一样直接挂在任意横/竖屏镜头上。下方卡片都是<b>实时动态演示</b>，点「关掉对比原图」就能一眼看出差别。</span>
+    </div>
+    <div class="grid" id="fx-grid"></div>
   </section>
 </main>
 
@@ -495,6 +600,8 @@ const state = {{
   assets: '',
   propStyle: '',
   picked: [],
+  pickedFx: [],
+  fxOff: {{}},
   horizGroup: '全部',
   vproGroup: '全部',
   propFilter: 'all'
@@ -530,6 +637,9 @@ function buildPrompt() {{
   if (state.picked.length) {{
     lines.push(`- 意向优先考虑的场景/组件：${{state.picked.join('、')}}（仅在语义贴合时使用，不硬凑）`);
   }}
+  if (state.pickedFx.length) {{
+    lines.push(`- 意向可点缀使用的通用画面效果 (fx)：${{state.pickedFx.join('、')}}`);
+  }}
   const opts = [];
   if (document.getElementById('c-roughcut').checked) opts.push('口播毛片先用 scripts/roughcut.py 检出重录/冷场供我确认再粗剪');
   if (document.getElementById('c-subwrap').checked) opts.push('字幕开启语义断句，并用 --check 确保画面大字不复读字幕');
@@ -552,6 +662,9 @@ function updateUI() {{
   state.picked.forEach(id => {{
     tags.push(`<span class="ctag" onclick="togglePick('${{id}}')">${{id}} ×</span>`);
   }});
+  state.pickedFx.forEach(id => {{
+    tags.push(`<span class="ctag" onclick="toggleFx('${{id}}')">fx: ${{id}} ×</span>`);
+  }});
   box.innerHTML = tags.length ? tags.join('') : '<span style="color:var(--muted);font-size:12px">还没加购场景/画风：可直接复制开工单，也可以切到上方画廊点选意向场景。</span>';
 }}
 
@@ -564,6 +677,26 @@ function togglePick(id) {{
 function toggleProp(id) {{
   state.propStyle = state.propStyle === id ? '' : id;
   renderProps(); updateUI();
+}}
+
+function toggleFx(id) {{
+  const i = state.pickedFx.indexOf(id);
+  if (i >= 0) state.pickedFx.splice(i, 1); else state.pickedFx.push(id);
+  renderFx(); updateUI();
+}}
+
+function toggleFxDemo(id) {{
+  state.fxOff[id] = !state.fxOff[id];
+  renderFx();
+}}
+
+function replayFx(id) {{
+  state.fxOff[id] = false;
+  const el = document.getElementById('fx-stage-' + id);
+  if (!el) return renderFx();
+  el.classList.remove('fx-' + id);
+  void el.offsetWidth;
+  el.classList.add('fx-' + id);
 }}
 
 function copyPrompt() {{
@@ -656,6 +789,36 @@ function renderProps() {{
   }}).join('');
 }}
 
+function renderFx() {{
+  document.getElementById('fx-grid').innerHTML = DATA.fx.map(x => {{
+    const on = state.pickedFx.includes(x.id);
+    const off = !!state.fxOff[x.id];
+    let over = '';
+    if (x.id === 'spotlight') over = '<div class="fx-over fx-spot-mask"></div>';
+    else if (x.id === 'glass') over = '<div class="fx-over"><div class="fx-glass-card"><small>毛玻璃衬底示意</small>前景文字清晰可读</div></div>';
+    else if (x.id === 'frame') over = '<div class="fx-over"><svg viewBox="0 0 320 180" width="100%" height="100%"><rect x="12" y="12" width="296" height="156" rx="4" pathLength="1"/></svg></div>';
+    else if (x.id === 'sweep') over = '<div class="fx-over"><div class="fx-sweep-bar"></div></div>';
+    return `<article class="card ${{on ? 'picked' : ''}}">
+      <div id="fx-stage-${{x.id}}" class="fx-stage fx-${{x.id}} ${{off ? 'fx-off' : ''}}">
+        <img class="fx-img" src="${{x.img}}" alt="${{x.name}}">
+        ${{over}}
+        <span class="fx-tag">${{off ? '已关闭（原图）' : '实时效果播放中'}}</span>
+      </div>
+      <div class="body">
+        <div class="head"><span class="title">${{x.name}}</span><span class="code">${{x.id}}</span></div>
+        <div class="use">${{x.use}}</div>
+        <div class="avoid"><b>别用在：</b>${{x.avoid}}</div>
+        <div class="params">镜头写法：${{x.code}}</div>
+        <div class="actions">
+          <button class="btn" onclick="toggleFxDemo('${{x.id}}')">${{off ? '开启效果看变化' : '关掉对比原图'}}</button>
+          <button class="btn" onclick="replayFx('${{x.id}}')">重播</button>
+          <button class="btn ${{on ? 'primary' : ''}}" onclick="toggleFx('${{x.id}}')">${{on ? '已加购 ✓' : '+ 加购'}}</button>
+        </div>
+      </div>
+    </article>`;
+  }}).join('');
+}}
+
 // 初始化分组按钮
 function initGroups(elId, items, key, renderFn) {{
   const groups = ['全部', ...new Set(items.map(x => x.group))];
@@ -692,16 +855,16 @@ document.getElementById('props-filter').addEventListener('click', e => {{
 }});
 document.getElementById('btn-copy-top').addEventListener('click', copyPrompt);
 document.getElementById('btn-copy-cart').addEventListener('click', copyPrompt);
-document.getElementById('btn-clear-cart').addEventListener('click', () => {{ state.picked = []; state.propStyle = ''; renderHoriz(); renderVpro(); renderProps(); updateUI(); }});
+document.getElementById('btn-clear-cart').addEventListener('click', () => {{ state.picked = []; state.pickedFx = []; state.propStyle = ''; renderHoriz(); renderVpro(); renderProps(); renderFx(); updateUI(); }});
 document.getElementById('btn-reset').addEventListener('click', () => {{
-  state.topic = ''; state.assets = ''; state.picked = []; state.propStyle = '';
+  state.topic = ''; state.assets = ''; state.picked = []; state.pickedFx = []; state.propStyle = '';
   document.getElementById('f-topic').value = ''; document.getElementById('f-assets').value = '';
-  renderHoriz(); renderVpro(); renderProps(); updateUI();
+  renderHoriz(); renderVpro(); renderProps(); renderFx(); updateUI();
 }});
 
 initGroups('horiz-groups', DATA.horiz, 'horizGroup', renderHoriz);
 initGroups('vpro-groups', DATA.vpro, 'vproGroup', renderVpro);
-renderHoriz(); renderVpro(); renderProps(); updateUI();
+renderHoriz(); renderVpro(); renderProps(); renderFx(); updateUI();
 </script>
 </body>
 </html>
@@ -716,7 +879,8 @@ def main():
     outp = Path(args.out)
     outp.parent.mkdir(parents=True, exist_ok=True)
     outp.write_text(build_html(), encoding='utf-8')
-    print(f'已生成交互式选景词典与开工单：{outp}（横屏 {len(HORIZ_SCENES)} · 竖屏 vpro {len(VPRO_SCENES)} · 道具画风 {len(load_prop_styles())}）')
+    ext_n = len(load_ext_meta())
+    print(f'已生成交互式选景词典与开工单：{outp}（横屏 {len(HORIZ_SCENES) + ext_n} · 竖屏 {len(VPRO_SCENES) + sum(1 for m in load_ext_meta() if not m.get("horizOnly"))} · 道具画风 {len(load_prop_styles())} · 画面效果 {len(FX_EFFECTS)}）')
     return 0
 
 

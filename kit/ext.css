@@ -1,0 +1,35 @@
+/* kit/ext.css —— 100 个华尔街扩展组件的统一样式系统（深石墨 G2 + 暖金/酒红/钢蓝 + 横竖屏自适应） */
+:root{
+  --ke-gold:#dfb45f; --ke-gold-hi:#f4df9e; --ke-red:#d9534f; --ke-green:#4fb87d;
+  --ke-blue:#4e88db; --ke-muted:#98a4b8; --ke-ink:#f2f5fa;
+  --ke-card:rgba(21,25,33,.84); --ke-card2:rgba(30,35,46,.9); --ke-line:rgba(255,255,255,.12);
+}
+.ke-root{position:absolute;inset:0;z-index:10;color:var(--ke-ink);font-family:var(--k-ui,Mi,MiSans,'Noto Sans SC','Microsoft YaHei',sans-serif);pointer-events:none}
+.ke-root,.ke-root *{box-sizing:border-box}
+.ke-head{position:absolute;left:110px;right:110px;top:64px;display:flex;flex-direction:column;gap:8px;z-index:25}
+.ke-root.vert .ke-head{left:64px;right:64px;top:116px}
+.ke-brow{font-size:24px;font-weight:600;letter-spacing:.14em;color:var(--ke-gold);text-transform:uppercase;display:flex;align-items:center;gap:12px}
+.ke-brow::before{content:'';width:24px;height:3px;background:var(--ke-gold);display:inline-block;border-radius:2px}
+.ke-title{font-family:var(--k-han,Shu,'Alimama ShuHeiTi','Noto Sans SC','Microsoft YaHei',sans-serif);font-size:52px;font-weight:700;line-height:1.18;color:#fff;text-shadow:0 4px 20px rgba(0,0,0,.55)}
+.ke-root.vert .ke-title{font-size:48px}
+.ke-sub{font-size:24px;color:var(--ke-muted);margin-top:2px}
+.ke-card{background:linear-gradient(180deg,rgba(32,37,48,.88),rgba(17,20,27,.92));border:1px solid var(--ke-line);border-radius:16px;box-shadow:0 18px 48px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.08)}
+.ke-card.hl{border-color:rgba(223,180,95,.65);box-shadow:0 20px 52px rgba(0,0,0,.55),0 0 0 1px rgba(223,180,95,.35) inset}
+.ke-card.red{border-color:rgba(217,83,79,.65);background:linear-gradient(180deg,rgba(54,23,28,.9),rgba(24,11,14,.94))}
+.ke-card.green{border-color:rgba(79,184,125,.6);background:linear-gradient(180deg,rgba(20,46,35,.88),rgba(12,26,20,.94))}
+.ke-num{font-family:var(--k-num,Num,'Bebas Neue',Bahnschrift,Impact,sans-serif);letter-spacing:.03em;line-height:1}
+.ke-mono{font-family:ui-monospace,'SF Mono',Consolas,monospace}
+.ke-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;font-size:20px;font-weight:600;background:rgba(223,180,95,.15);color:var(--ke-gold-hi);border:1px solid rgba(223,180,95,.35)}
+.ke-pill.red{background:rgba(217,83,79,.16);color:#ff9b98;border-color:rgba(217,83,79,.45)}
+.ke-pill.green{background:rgba(79,184,125,.16);color:#8ce3b1;border-color:rgba(79,184,125,.45)}
+.ke-pill.blue{background:rgba(78,136,219,.18);color:#a4c8ff;border-color:rgba(78,136,219,.45)}
+.ke-vbar{position:absolute;left:0;right:0;bottom:0;height:346px;background:#000;z-index:5;border-top:1px solid rgba(255,255,255,.1)}
+.ke-svg{position:absolute;inset:0;overflow:visible}
+.ke-win{background:linear-gradient(180deg,#1d222d,#13161e);border:1px solid rgba(255,255,255,.14);border-radius:16px;overflow:hidden;box-shadow:0 26px 70px rgba(0,0,0,.62)}
+.ke-win-bar{height:44px;background:rgba(10,12,17,.85);border-bottom:1px solid rgba(255,255,255,.08);display:flex;align-items:center;padding:0 16px;gap:10px}
+.ke-dot{width:11px;height:11px;border-radius:50%;background:#3a4152;display:inline-block}
+.ke-dot.r{background:#d96660}.ke-dot.y{background:#dfb45f}.ke-dot.g{background:#59b57d}
+.ke-url{flex:1;margin-left:10px;background:rgba(255,255,255,.06);border-radius:6px;padding:4px 12px;font-size:17px;color:#b8c2d4;font-family:ui-monospace,Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ke-img{width:100%;height:100%;object-fit:cover;display:block}
+.ke-note{position:absolute;right:110px;bottom:26px;font-size:18px;color:rgba(255,255,255,.45);z-index:20}
+.ke-root.vert .ke-note{right:64px;bottom:366px}

@@ -36,8 +36,9 @@
 - `scripts/match_shots.py`（17+ 类台词信号规则预匹配与导演表初稿）
 - `scripts/build_atlas.py` 与 `kit/gallery/atlas.html`（离线交互式选景词典、“别用在”避坑红线、快速开工单与提示词购物车）
 - `scripts/render.mjs` `--cache`（按镜头指纹缓存的增量分段渲染）
+- `kit/ext.css`、`kit/ext_core.js`、`kit/ext_data.js`、`kit/ext_evidence.js`、`kit/ext_logic.js`、`kit/ext_editorial.js`、`kit/ext_tech.js`、`kit/ext_pro.js` 及 `kit/kit.js` 通用 `fx` 层（120 个按华尔街深石墨+暖金画风完全独立重写、支持横竖屏自适应的扩展场景 + 6 种通用镜头画面效果）
 
-**未合入**：对方 Remotion/React 引擎、300+ 多风格皮肤与 3D 炫技组件、“数据来源上屏”做法（与规矩 16 冲突）、商业展示页与会员系统。
+**未合入**：对方 Remotion/React 引擎、霓虹/荧光绿多风格皮肤与纯炫技噱头、“数据来源上屏”做法（与规矩 16 冲突）、商业展示页与会员系统。
 
 ## 7 字体
 

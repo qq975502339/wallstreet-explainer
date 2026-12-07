@@ -99,9 +99,10 @@ console.log(JSON.stringify({
     r = subprocess.run(['node', '-e', js_code], capture_output=True, text=True, check=True)
     res = json.loads(r.stdout.strip())
     assert res == {'echo_statement': True, 'short_keyword': False, 'quote_exempt': False}
-    # 确认 kit/kit.js 里确实包含防复读校验
+    # 确认 kit/kit.js 里确实包含防复读校验与通用 fx 画面效果层
     kit_src = (ROOT / 'kit' / 'kit.js').read_text(encoding='utf-8')
     assert '屏幕中间别复读整句字幕' in kit_src
+    assert 'wrapShotFx' in kit_src and 'focus-pull' in kit_src and 'spotlight' in kit_src
 
 
 # ---------- 3. 人脸框检测与压脸告警 ----------

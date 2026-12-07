@@ -367,6 +367,48 @@ function wrapEnter(f,c){
  throw Error(`enter 只能是：${ENTERS.join(' / ')}，现在是 ${e}`);
 }
 
+// ---------- 通用画面效果层（fx）：任何场景都能直接挂，纯时间 t 确定性计算 ----------
+// 支持：'focus-pull' | 'spotlight' | 'bw' | 'vintage' | 'glass' | 'frame' | 'sweep'，可传字符串、对象 {kind, at, dur, x, y, r, ...} 或数组
+const FX_KINDS=new Set(['focus-pull','spotlight','bw','vintage','glass','frame','sweep']);
+function wrapShotFx(baseFn,fxSpec,t0,T,warn){
+ const list=A(fxSpec).map(x=>typeof x==='string'?{kind:x}:x).filter(x=>x&&x.kind);
+ if(!list.length)return baseFn;
+ for(const item of list)if(!FX_KINDS.has(item.kind))warn(`不认识的 fx 效果 '${item.kind}'（支持：${[...FX_KINDS].join(' / ')}）`);
+ const valid=list.filter(x=>FX_KINDS.has(x.kind));
+ if(!valid.length)return baseFn;
+ const SW=window.STAGE?.w??1920,SH=window.STAGE?.h??1080;
+ const parsed=valid.map(o=>({...o,ta:o.at!=null?T(o.at):t0,dur:o.dur??(o.kind==='sweep'?0.9:0.65)}));
+ return t=>{
+  let html=baseFn(t);
+  const filters=[];let scale=1,overlays='';
+  for(const o of parsed){
+   const u=C((t-o.ta)/Math.max(0.05,o.dur)),e=E(u);
+   if(o.kind==='focus-pull'){
+    const b=(1-e)*(o.blur??16);if(b>0.08)filters.push(`blur(${f2(b)}px)`);
+    scale*=1+(1-e)*(o.zoom??0.035);
+   }else if(o.kind==='bw'){
+    filters.push(`saturate(${f3(1-e)}) contrast(${f3(1+e*0.08)})`);
+   }else if(o.kind==='vintage'){
+    filters.push(`saturate(${f3(1-e*0.62)}) sepia(${f3(e*0.24)}) contrast(${f3(1+e*0.05)}) brightness(${f3(1-e*0.04)})`);
+   }else if(o.kind==='spotlight'){
+    const cx=o.x??SW/2,cy=o.y??SH*(SH>SW?0.40:0.46),r=o.r??(SH>SW?240:310),op=(o.alpha??0.68)*e;
+    overlays+=`<div class="k-full" style="z-index:72;pointer-events:none;background:radial-gradient(circle ${f1(r)}px at ${f1(cx)}px ${f1(cy)}px,rgba(0,0,0,0) 0%,rgba(0,0,0,0) 58%,rgba(5,7,11,${f3(op)}) 100%)"></div>`;
+   }else if(o.kind==='glass'){
+    const w=o.w??Math.round(SW*0.76),h=o.h??Math.round(SH*0.52),cx=o.x??SW/2,cy=o.y??SH*(SH>SW?0.42:0.46);
+    overlays+=`<div style="position:absolute;left:${f1(cx-w/2)}px;top:${f1(cy-h/2)}px;width:${w}px;height:${h}px;z-index:68;border-radius:18px;background:rgba(16,20,28,${f3(0.46*e)});backdrop-filter:blur(${f1(14*e)}px);-webkit-backdrop-filter:blur(${f1(14*e)}px);border:1px solid rgba(223,180,95,${f3(0.32*e)});box-shadow:0 20px 60px rgba(0,0,0,${f3(0.35*e)});pointer-events:none"></div>`;
+   }else if(o.kind==='frame'){
+    const pad=o.pad??44,bw=SW-pad*2,bh=SH-pad*2,c=col(o.color??'gold');
+    overlays+=`<svg class="k-full" width="${SW}" height="${SH}" style="z-index:74;pointer-events:none"><rect x="${pad}" y="${pad}" width="${bw}" height="${bh}" rx="6" fill="none" stroke="${c}" stroke-opacity="0.72" stroke-width="${o.wd??2}" pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${f3(1-e)}"/></svg>`;
+   }else if(o.kind==='sweep'){
+    const pos=-40+e*180,op=u>0&&u<1?Math.sin(u*Math.PI)*(o.alpha??0.34):0;
+    if(op>0.005)overlays+=`<div class="k-full" style="z-index:76;pointer-events:none;overflow:hidden"><div style="position:absolute;inset:-30%;transform:translateX(${f1(pos)}%) skewX(-24deg);background:linear-gradient(90deg,rgba(232,207,134,0) 35%,rgba(232,207,134,${f3(op)}) 50%,rgba(232,207,134,0) 65%)"></div></div>`;
+   }
+  }
+  const wrapped=(filters.length||Math.abs(scale-1)>0.0005)?`<div class="k-full" style="${filters.length?`filter:${filters.join(' ')};`:''}${Math.abs(scale-1)>0.0005?`transform:scale(${f3(scale)});transform-origin:50% 50%;`:''}">${html}</div>`:html;
+  return wrapped+overlays;
+ };
+}
+
 // ---------- 绑定一条片 ----------
 async function use(F){
  const T=timer(F.T);
@@ -383,11 +425,11 @@ async function use(F){
  // ---------- 参数名查一遍：写错的参数（lable、untill）模板不认识，会被静默丢掉，看不了图的模型根本发现不了 ----------
  // 每个场景只认自己的参数：help、defaults、need 里写了的，加上模板代码里读到的 p.xxx（board 家族的代码在 def.code 里）。
  // 嵌套在 items / nodes / steps 里的字段名，对照模板代码里出现过的所有名字。note 随便写备注，'_' 开头的不查，custom 不查。
- const FREE=['scene','until','says','enter','tone','glow','dust','throughAt','throughScale','note','host','pipIn','props','cam','skin','hero'];   // host：'pip' / 'window'，真人口播层（host.js）；props/cam：通用道具层（K.film 统一挂）；skin/hero：竖屏（vert.js）
+ const FREE=['scene','until','says','enter','tone','glow','dust','throughAt','throughScale','note','host','pipIn','props','cam','skin','hero','fx'];   // host：'pip' / 'window'，真人口播层（host.js）；props/cam：通用道具层（K.film 统一挂）；skin/hero：竖屏（vert.js）；fx：通用画面效果层
  let VOCAB;
  async function vocab(){
   if(VOCAB!==undefined)return VOCAB;
-  const urls=[...document.scripts].map(s=>s.src).filter(s=>/\/(stage25d|film_base|moves|kit|scenes|scenes_plus|host|vert|vpro)\.js(\?.*)?$/.test(s));
+  const urls=[...document.scripts].map(s=>s.src).filter(s=>/\/(stage25d|film_base|moves|kit|scenes|scenes_plus|host|vert|vpro|ext_core|ext_data|ext_evidence|ext_logic|ext_editorial|ext_tech|ext_pro)\.js(\?.*)?$/.test(s));
   try{const set=new Set();for(const u of urls){const t=await (await fetch(u)).text();for(const m of t.matchAll(/[A-Za-z_$][\w$]*/g))set.add(m[0]);}VOCAB=urls.length>=2&&set.size>500?set:null;}
   catch{VOCAB=null;}   // 双击直接打开（file://）读不到源码：这一项不查
   return VOCAB;
@@ -462,6 +504,7 @@ async function use(F){
     // vert 场景（v- / vp-）自己画 props（vpro.js 的 PROP），这里不再挂一遍，否则同一张图会画两次
     if(A(sp.props).length&&!def.vert){const pc=camSeq(A(sp.cam).length?A(sp.cam):[{t:t0,cam:{x:960,y:540,s:1}}],.02);
      const base=f;f=t=>base(t)+L(pc(t),pc(t-1/30),1.2,A(sp.props).map(o=>prop({...o,at:o.at!=null?T(o.at):t0},t,{})).join(''));}
+    if(sp.fx)f=wrapShotFx(f,sp.fx,t0,T,c.warn);
    F.shot(t0,t1,f);
    out.push({i,scene:sp.scene,t0,t1,says:sp.says??'',enter,f,p,raw:sp});
    t0=t1;
