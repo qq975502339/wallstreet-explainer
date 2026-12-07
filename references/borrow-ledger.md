@@ -18,6 +18,7 @@
 | `d76378d`（A 核心） | zenskill scripts（独立重写） | A1 aroll 体检 / A3 marks+check_cuts 覆盖门禁 / A4 检查包 / A5 章节预览+封面+分享 / A6 draft 按 B 表 / A7 流式 freeze-black-silence；verify --beat-json | 全片错半拍 / 穿帮裸奔 / 漏检 / 交付手工 | 19 测试绿；dup/fix/voice/marks/audit exit1/章节预览实测 | revert |
 | `a7033d9`（A2+A7 件） | zenskill fetch_footage（移植）+ 自建 | A2 八源检索+ND/NC/Editorial 排除+credits 登记+audit 缺许可 fail；selftest；music_candidates；SKILL/review 挂钩 | 侵权/漏署名/新环境踩坑/音乐盲选 | wikimedia 实搜带许可；缺许可 audit exit1；selftest 20 过 | revert |
 | 上游写稿+查证防错+长片适配 | xiao-lin-shuo-skill（MIT）+ deep-research-plus 编排层（MIT）+ 自有重写 | `references/scripting.md`（短/中长片三档、问题压缩、7 机制库、5 母题、初稿改写、8 维审稿）；`brief_template.md`；`research.md`/`facts_template.md`（反方 `C01`/开页留痕/单源与自述口径/补搜封顶 2 轮）；`facts_check.py`（https/日期/死链/AI 腔/长片提醒）；`kit/kit.js`+`rules.md`（>4 分钟动态配额） | 稿件堆事实无机制链 / 确认偏误 / 裸域名与死链 / AI 腔套话 / 中长片配额误报 | `tests/test_facts_and_quotas.py` + `pytest` + `selftest.py` 全绿 | revert |
+| 口播粗剪+字幕语义断句+人脸防遮+规则预匹配+选景网页+增量渲染 | msaysay/ningdirector（MIT）+ 49.gx.cn/atlas.html 思路（自有重写） | `scripts/roughcut.py`（NG/废词/冷场粗剪并写 A3 cuts）；`scripts/subtitle_wrap.py`+`film_base.js`（语义断句）+`kit.js`（防大字复读字幕）；`scripts/face_guard.py`（OpenCV 自动测 `faceY`+压脸检查）；`scripts/match_shots.py`（17+信号预匹配导演表初稿）；`scripts/build_atlas.py`→`kit/gallery/atlas.html`（离线选景词典+别用在红线+开工单+购物车）；`scripts/render.mjs --cache`（按镜头缓存增量渲染） | 口播毛片靠手工粗剪 / 字幕乱断行与大字复读 / 挂墙压脸 / 长片漏镜 / 翻文档选模板低效 / 改一镜重渲全片 | `tests/test_absorbed_features.py` + `pytest` 全绿 | revert |
 
 ## 被回滚 / 未接的备选池（不在仓库，按需重放）
 
@@ -25,8 +26,8 @@
 |---|---|---|---|
 | C1 帧率对齐 / C2 进度条 / C3 笔触六键 / C5 细痕（重复帧/掉帧/咔哒） | zenskill 手法（自有实现） | 卡/无进度/信息平铺/一瞬坏 | **已接**：`022a563`(C1+C5) / `bf6b715`(C2+C3) |
 | C4 拍点床 / C6 封面嵌帧 / C7 聊天版保大小 / C8 ChatCut / C10 淡入 | zenskill engine | 各类 | 未接（用户判定不需要；C9/selftest、C10/PROGRESS 已随 A7 接） |
-| 环2（SyncNet 判弱+修口型/face-embedding 验收/ffmpeg 内置检测/FunClip/LLM 分镜/平台规范） | 调研方向 | AI 验收/黑帧冻帧 | 未接，需调研 |
-| 最后一层（J/L-cut/匹配剪辑/音色表/语义断句/素材索引/时间码批注/光敏/增量渲染/完播回流） | 通用工程 | 更顺更省 | 未接，自建而非借鉴 |
+| 环2（SyncNet 判弱+修口型/face-embedding 验收/ffmpeg 内置检测/FunClip/LLM 分镜/平台规范） | 调研方向 | AI 验收/黑帧冻帧 | 人脸框与压脸告警已由 `face_guard.py` 接入；其余待调研 |
+| 最后一层（J/L-cut/匹配剪辑/音色表/素材索引/时间码批注/光敏/完播回流） | 通用工程 | 更顺更省 | 语义断句与增量渲染已接；其余未接，自建而非借鉴 |
 
 ## 不借清单（冲突或已覆盖）
 

@@ -2,6 +2,7 @@
 // 放在片子目录外也行：--dir 指向含 index.html + timeline.json 的目录（默认当前目录）。
 //   node render.mjs --dir film --stills 0.5,3.2,10       # 看帧（out/still_*.png）
 //   node render.mjs --dir film --video --h 720            # 预览整片（out/visual_720.mp4，无声）
+//   node render.mjs --dir film --video --h 720 --cache    # 增量分段渲染：按镜头缓存（out/cache/），改 1 镜只重渲变化的镜头再无损拼接
 //   node render.mjs --dir film --video --h 720 --range 0:18   # 只渲一段（out/visual_720_range.mp4）
 //   node render.mjs --dir film --video --h 1080           # 成片画面
 //   node render.mjs --dir film --moves [--prev 上一条/out/moves.json]   # 手法用量：每镜用了哪些手法、有没有连着用、和上一条片像不像（out/moves.json）
@@ -10,7 +11,7 @@
 //   --page index2.html 换一个入口页；--out 目录 换输出目录（默认 <dir>/out）
 // 页面要求：seek 是确定的（同一个 t 永远画出同一帧，不依赖播放时间、不用 CSS 动画），并且 await 图片解码与字体。
 // ffmpeg：PATH 里的 ffmpeg，或环境变量 FFMPEG，或 scripts/local.json 的 ffmpeg。没装 Playwright 自带的 Chromium 时自动改用本机 Edge。
-import fs from 'node:fs/promises'; import path from 'node:path'; import http from 'node:http';
+import fs from 'node:fs/promises'; import path from 'node:path'; import http from 'node:http'; import crypto from 'node:crypto';
 import {spawn} from 'node:child_process'; import {once} from 'node:events';
 import {createRequire} from 'node:module'; import fsSync from 'node:fs'; import {fileURLToPath} from 'node:url';
 import {stub} from './timeline_stub.mjs';
@@ -186,22 +187,114 @@ if (has('--moves')) {
 const fps = T.fps ?? 30, N = Math.ceil(T.duration * fps);
 if (worker) {
   const [a, z] = worker.split(':').map(Number); const {b, p, errs} = await page();
+  const targetFile = arg('--out-file') ? path.resolve(arg('--out-file')) : path.join(out, `seg_${H}_${a}.mp4`);
+  await fs.mkdir(path.dirname(targetFile), {recursive: true});
+  const tmpFile = arg('--out-file') ? `${targetFile}.tmp_${process.pid}.mp4` : targetFile;
   const enc = spawn(FF, ['-v', 'error', '-y', '-f', 'image2pipe', '-vcodec', 'mjpeg', '-framerate', String(fps), '-i', 'pipe:0', '-c:v', 'libx264', '-preset', 'medium', '-threads', String(arg('--threads') ?? 4),   // 工作室规矩：ffmpeg 限 4 线程
-    '-crf', H >= 1080 ? '14' : '18', '-pix_fmt', 'yuv420p', '-r', String(fps), path.join(out, `seg_${H}_${a}.mp4`)], {stdio: ['pipe', 'ignore', 'inherit']});
+    '-crf', H >= 1080 ? '14' : '18', '-pix_fmt', 'yuv420p', '-r', String(fps), tmpFile], {stdio: ['pipe', 'ignore', 'inherit']});
   for (let f = a; f < z; f++) { await p.evaluate(t => window.seek(t), f / fps); const buf = await p.screenshot({type: 'jpeg', quality: H >= 1080 ? 96 : 92}); if (!enc.stdin.write(buf)) await once(enc.stdin, 'drain'); }
-  enc.stdin.end(); await once(enc, 'exit'); await b.close(); if (errs.length) { console.error([...new Set(errs)].slice(0, 5)); process.exit(2); } process.exit(0);
+  enc.stdin.end(); await once(enc, 'exit'); await b.close();
+  if (errs.length) { if (tmpFile !== targetFile) try { await fs.unlink(tmpFile); } catch {} console.error([...new Set(errs)].slice(0, 5)); process.exit(2); }
+  if (tmpFile !== targetFile) await fs.rename(tmpFile, targetFile);
+  process.exit(0);
 }
 if (!has('--video')) { console.log('用 --stills 或 --video'); server.close(); process.exit(1); }
 const RG = arg('--range'), F0 = RG ? Math.round(Number(RG.split(':')[0]) * fps) : 0, F1 = RG ? Math.min(N, Math.round(Number(RG.split(':')[1]) * fps)) : N;
+const USE_CACHE = (has('--cache') || has('--incremental')) && !RG;
 // 并发路数：每路一个浏览器页 + 一个 ffmpeg。1080p 一路开渲几秒内就多占约 2G（2026-11-05 实测：内存提交 85% → 95%，ffmpeg 限 4 线程也一样），开之前留够余量。16G 内存的机器默认 2 路
-const K = Number(arg('--workers') ?? 2), size = Math.ceil((F1 - F0) / K), starts = []; const t0 = Date.now();
-await Promise.all(Array.from({length: K}, (_, i) => { const a = F0 + i * size, z = Math.min(F1, a + size); if (a >= z) return null; starts.push(a);
-  return new Promise((res, rej) => { const c = spawn(process.execPath, [fileURLToPath(import.meta.url), '--dir', here, '--page', PAGE, '--out', out, '--worker', `${a}:${z}`, '--port', String(port), '--h', String(H), ...(has('--ai-label') ? ['--ai-label'] : [])], {stdio: 'inherit'}); c.on('exit', x => x === 0 ? res() : rej(new Error('worker ' + a))); }); }));
-starts.sort((a, b) => a - b);
-await fs.writeFile(path.join(out, `list_${H}.txt`), starts.map(s => `file 'seg_${H}_${s}.mp4'`).join('\n'));
+const K = Number(arg('--workers') ?? 2), t0 = Date.now();
 const vout = path.join(out, RG ? `visual_${H}_range.mp4` : `visual_${H}.mp4`);
-await new Promise((res, rej) => { const c = spawn(FF, ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', path.join(out, `list_${H}.txt`), '-c', 'copy', vout], {stdio: 'inherit'}); c.on('exit', x => x === 0 ? res() : rej()); });
-server.close(); console.log('rendered', F1 - F0, 'frames in', ((Date.now() - t0) / 1000).toFixed(1), 's ->', vout);
+
+async function fileSig(rel) {
+  try { const st = await fs.stat(path.join(here, rel)); return `${rel}:${st.size}:${Math.round(st.mtimeMs)}`; }
+  catch { return `${rel}:missing`; }
+}
+async function hashFiles(rels) {
+  const h = crypto.createHash('sha256');
+  for (const rel of rels.sort()) h.update((await fileSig(rel)) + '\n');
+  return h.digest('hex').slice(0, 12);
+}
+
+if (USE_CACHE) {
+  const {b, p, errs} = await page();
+  const meta = await p.evaluate(() => ({
+    kit: window.KIT_REPORT?.shots ?? null,
+    fb: (window.FB?.shots ?? []).map((s, i) => ({i, t0: s.t0, t1: s.t1, scene: 'custom', enter: 'cut', spec: '', imgs: []})),
+  }));
+  await b.close();
+  if (errs.length) { console.error('页面报错，取消增量渲染：\n- ' + [...new Set(errs)].slice(0, 8).join('\n- ')); server.close(); process.exit(2); }
+  const shots = meta.kit?.length ? meta.kit : meta.fb;
+  if (!shots.length) { console.error('未读取到镜头列表，无法增量缓存渲染'); server.close(); process.exit(2); }
+
+  // 全局引擎与页面底盘指纹（改动任意 lib/*.js、lib/*.css、index.html 会自动失效）
+  const baseFiles = [PAGE];
+  try {
+    const libDir = path.join(here, 'lib');
+    if (fsSync.existsSync(libDir)) {
+      for (const f of await fs.readdir(libDir)) baseFiles.push(path.join('lib', f));
+    }
+  } catch {}
+  if (!meta.kit?.length && fsSync.existsSync(path.join(here, 'film.js'))) baseFiles.push('film.js');
+  const baseHash = await hashFiles(baseFiles);
+  const cacheDir = path.join(out, 'cache');
+  await fs.mkdir(cacheDir, {recursive: true});
+
+  // 按整数帧严丝合缝切分每个镜头区间 [f0, f1)
+  const jobs = [];
+  let cursor = 0;
+  for (let i = 0; i < shots.length; i++) {
+    const s = shots[i];
+    const f0 = cursor;
+    const f1 = i === shots.length - 1 ? N : Math.max(f0, Math.min(N, Math.round(s.t1 * fps)));
+    cursor = f1;
+    if (f1 <= f0) continue;
+    const beatsIn = (T.beats ?? []).filter(bt => bt.end > s.t0 - .2 && bt.start < s.t1 + .2);
+    const insIn = (T.inserts ?? []).filter(ins => ins.end > s.t0 - .2 && ins.start < s.t1 + .2);
+    const h = crypto.createHash('sha256');
+    h.update(JSON.stringify({
+      v: 1, baseHash, VW, VH, H, fps, aiLabel: has('--ai-label'),
+      f0, f1, scene: s.scene, enter: s.enter, spec: s.spec ?? '',
+      prevSpec: s.enter && s.enter !== 'cut' && i > 0 ? (shots[i - 1].spec ?? '') : '',
+      beatsIn, insIn,
+    }));
+    for (const im of (s.imgs ?? []).sort()) h.update((await fileSig(im)) + '\n');
+    const sig = h.digest('hex').slice(0, 12);
+    const file = path.join(cacheDir, `shot_${String(i + 1).padStart(3, '0')}_${H}_${sig}.mp4`);
+    let hit = false;
+    try { const st = await fs.stat(file); hit = st.size > 1024; } catch {}
+    jobs.push({i, f0, f1, sig, file, hit});
+  }
+
+  const todo = jobs.filter(j => !j.hit);
+  let nextIdx = 0;
+  const runNext = async () => {
+    while (nextIdx < todo.length) {
+      const job = todo[nextIdx++];
+      await new Promise((res, rej) => {
+        const c = spawn(process.execPath, [
+          fileURLToPath(import.meta.url), '--dir', here, '--page', PAGE, '--out', out,
+          '--worker', `${job.f0}:${job.f1}`, '--out-file', job.file,
+          '--port', String(port), '--h', String(H), ...(has('--ai-label') ? ['--ai-label'] : []),
+        ], {stdio: 'inherit'});
+        c.on('exit', x => x === 0 ? res() : rej(new Error(`cache shot ${job.i + 1} (${job.f0}:${job.f1})`)));
+      });
+    }
+  };
+  await Promise.all(Array.from({length: Math.min(K, Math.max(1, todo.length))}, () => runNext()));
+  const listPath = path.join(out, `list_cache_${H}.txt`);
+  await fs.writeFile(listPath, jobs.map(j => `file 'cache/${path.basename(j.file)}'`).join('\n'));
+  await new Promise((res, rej) => { const c = spawn(FF, ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', listPath, '-c', 'copy', vout], {stdio: 'inherit'}); c.on('exit', x => x === 0 ? res() : rej()); });
+  server.close();
+  console.log(`cache hit ${jobs.length - todo.length}/${jobs.length} shots, rendered ${todo.length} shots in ${((Date.now() - t0) / 1000).toFixed(1)} s -> ${vout}`);
+} else {
+  const size = Math.ceil((F1 - F0) / K), starts = [];
+  await Promise.all(Array.from({length: K}, (_, i) => { const a = F0 + i * size, z = Math.min(F1, a + size); if (a >= z) return null; starts.push(a);
+    return new Promise((res, rej) => { const c = spawn(process.execPath, [fileURLToPath(import.meta.url), '--dir', here, '--page', PAGE, '--out', out, '--worker', `${a}:${z}`, '--port', String(port), '--h', String(H), ...(has('--ai-label') ? ['--ai-label'] : [])], {stdio: 'inherit'}); c.on('exit', x => x === 0 ? res() : rej(new Error('worker ' + a))); }); }));
+  starts.sort((a, b) => a - b);
+  await fs.writeFile(path.join(out, `list_${H}.txt`), starts.map(s => `file 'seg_${H}_${s}.mp4'`).join('\n'));
+  await new Promise((res, rej) => { const c = spawn(FF, ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', path.join(out, `list_${H}.txt`), '-c', 'copy', vout], {stdio: 'inherit'}); c.on('exit', x => x === 0 ? res() : rej()); });
+  server.close(); console.log('rendered', F1 - F0, 'frames in', ((Date.now() - t0) / 1000).toFixed(1), 's ->', vout);
+}
 // 空画面检查：一段画面几乎是纯色（标签没闭合把一镜套进上一镜一起藏了、图片 404、时刻算错都会这样）。
 // 《谷歌给苹果的两百亿》1080p 结尾 3.5 秒就是这样空着交出去的：改页面后只看了两张静帧。看不了图也能靠这条提醒发现。
 await new Promise(res => {

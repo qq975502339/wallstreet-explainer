@@ -216,7 +216,12 @@ node scripts/render.mjs --dir <片子目录> --video --h 720
 | `film_base.js` | 底座：读时间线、`cue(句,'词')` 取时刻、实拍取帧、`shot()` 登记镜头、按时刻找镜头、字幕、预加载。镜头有空档、实拍没登记、找不到字时直接报错。模板档也搭在它上面 |
 | `moves.js` | 手法库：横推换人、人身后换背景、巨字随话翻、卡片冒出来、画框推满屏、甩进来、倒成桌面、钉住换实拍、证据小卡、虚化当底、推过镜头、累加滚数。只管动作，画面由片子传。手写档直接调用，调用要写 `why`；模板档的接法也是用它做的 |
 | `temp_voice.py` | `script.json` → 临时配音（edge-tts）和 `timeline.json`（每个字的时刻、原声插段、片名位置）；有正式配音时自动换上，`--asr` 重新对齐 |
-| `render.mjs` | 逐帧渲染：`--check` 查镜头表（模板档，几秒，不渲染）、`--sheet` 每镜三帧拼图、`--stills` 看帧、`--video --range` 渲一段、`--h 1080` 出成片（渲完自动报“第几秒画面是空的”）；`--moves [--prev 上一条/out/moves.json]` 查手法用量 |
+| `render.mjs` | 逐帧渲染：`--check` 查镜头表（模板档，几秒，不渲染，含防画面大字复读字幕提醒）、`--sheet` 每镜三帧拼图、`--stills` 看帧、`--video --range` 渲一段、`--video --cache` 按镜头缓存增量渲染（改单镜免全片重渲）、`--h 1080` 出成片（渲完自动报“第几秒画面是空的”）；`--moves [--prev 上一条/out/moves.json]` 查手法用量 |
+| `roughcut.py` | 口播毛片预处理：`analyze` 检出重录 NG / 口误废词 / 长停顿冷场出清单，`apply` 精确粗剪并把跳切接缝自动同步进 `production.json` 的 `cuts` |
+| `subtitle_wrap.py` | 字幕语义断句：`preview` 预览短行换行、`apply` 写入 `timeline.json` 的 `sub_chunks`（`film_base.js` 默认也内置语义断句，不拆数字与英文词组） |
+| `face_guard.py` | 主持人人脸保护：`detect` 用 OpenCV 自动算出 `faceY` 和左右安全挂墙区，`check` 检出 `film.js` 挂墙元素压脸并给避让坐标 |
+| `match_shots.py` | 台词规则预匹配器：扫 `script.json` 命中 17+ 类台词信号，自动产出带 `@句id:词` 锚点、横/竖屏候选场景、主持人机位与音效卡点的 `director_draft.md` |
+| `build_atlas.py` | 生成本地离线交互式选景词典与开工单网页 `kit/gallery/atlas.html`（含横竖屏/道具画风筛选、“别用在”避坑红线与提示词购物车） |
 | `strip.py` | 连续帧拼图：一个动作 8 张，查静帧看不出来的穿帮；也用来拆参考片的动作 |
 | `audit.py` | 成片像素质检：视频抽帧 vs 同时刻静帧逐块比差，抓"静帧正常视频坏"；flagged 必须 0 或每条能解释，并排图 out/audit/flagged.jpg |
 | `sheet.py` | `--stills` 渲出来的单帧拼成联系表：`python sheet.py <单帧目录> <输出.jpg> <列数> <每格宽> t1,t2,…`；和参考片并排对照用 |

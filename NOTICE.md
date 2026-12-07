@@ -26,11 +26,24 @@
 
 本项目 `references/research.md`、`references/facts_template.md` 与 `scripts/facts_check.py` 借鉴并独立重写了该仓库编排层（https://github.com/Asaceoo/deep-research-plus-skills ，MIT License，Copyright (c) 2026 asaceoo）的证据防错机制（反方证据、承重结论开页留痕、单源/当事方自述标注、补搜上限、链接/日期/死链与 AI 腔检查）。**未合入**：其 5-YAML 调研报告流水线、发版/打包工具，以及其 `sub-skills/` 目录下未随附 MIT 许可的第三方子技能。
 
-## 6 字体
+## 6 msaysay/ningdirector（MIT，思路与流程借鉴）
+
+本项目下列新增工具与交互机制借鉴并按本项目架构独立重写自该仓库（https://github.com/msaysay/ningdirector ，MIT License，作者陈宁/宁少）及其公开交互词典（https://49.gx.cn/atlas.html ）的工作流思路：
+
+- `scripts/roughcut.py`（口播毛片重录 NG / 口误 / 冷场检测粗剪并联动 A3 接缝覆盖门禁）
+- `scripts/subtitle_wrap.py`、`scripts/film_base.js`（字幕语义断句与去多余标点）、`kit/kit.js`（画面大字防复读字幕提醒）
+- `scripts/face_guard.py`（OpenCV 人脸框与 `faceY` 自动检测、挂墙安全区与压脸告警）
+- `scripts/match_shots.py`（17+ 类台词信号规则预匹配与导演表初稿）
+- `scripts/build_atlas.py` 与 `kit/gallery/atlas.html`（离线交互式选景词典、“别用在”避坑红线、快速开工单与提示词购物车）
+- `scripts/render.mjs` `--cache`（按镜头指纹缓存的增量分段渲染）
+
+**未合入**：对方 Remotion/React 引擎、300+ 多风格皮肤与 3D 炫技组件、“数据来源上屏”做法（与规矩 16 冲突）、商业展示页与会员系统。
+
+## 7 字体
 
 kit 外部字体目录（scripts/local.json fonts_dir）：Bebas Neue / Montserrat（OFL）、MiSans（小米免费商用许可）、Alimama ShuHeiTi（阿里免费商用许可）——各自许可文本随字体来源；vendor/bighead 字体为 OFL（随附）。
 
-## 7 本项目自有
+## 8 本项目自有
 
 kit 引擎其余部分、scripts 其余工具、references 其余文档为本项目自有创作。
 

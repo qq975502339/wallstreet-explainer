@@ -1,0 +1,724 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""生成本地零依赖交互式选景词典与开工单网页：kit/gallery/atlas.html。
+
+用法：
+  python scripts/build_atlas.py [--out kit/gallery/atlas.html]
+
+特性：
+  - 纯静态单文件，零外链 CDN，双击即可离线在浏览器打开；
+  - 集成：快速开工单向导 + 横屏 40 场景画廊（复用 kit/gallery/*.jpg 真样张）+ 竖屏 20 个 vpro 组件 + 20 种道具画风（读自 kit/prop_styles.json）；
+  - 每个场景显式标出「适合什么时候用」和「千万别用在哪（避坑红线）」；
+  - 底部常驻「提示词购物车」，点选完一键复制结构化开工指令发给 AI。
+
+交互灵感借鉴 49.gx.cn/atlas.html 与 msaysay/ningdirector（MIT）开工单模板，视觉与数据完全按本项目架构独立实现。
+"""
+import argparse
+import html
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# 横屏场景元数据（完整覆盖 kit/gallery 39 张图 + host 口播层）
+HORIZ_SCENES = [
+    # 数和钱
+    {'id': 'number', 'name': '大数字', 'group': '数和钱', 'img': 'number.jpg',
+     'use': '全镜只有一个决定性的核心数（金额、估值、市值）；累加时可开 roll',
+     'avoid': '不要拿来硬塞三四个数字；没有累加含义时不要开 roll 滚数', 'params': 'value, brow, sub, roll'},
+    {'id': 'equation', 'name': '算一笔账', 'group': '数和钱', 'img': 'equation.jpg',
+     'use': '几个数经过加减乘除得出结果（摊到每天、几家相加、成本拆算）',
+     'avoid': '不要把毫无计算关系的数字硬凑成公式；算式口径须进事实账本', 'params': 'terms, brow'},
+    {'id': 'change', 'name': '翻倍/变化', 'group': '数和钱', 'img': 'change.jpg',
+     'use': '同一个指标从 A 变到 B（涨了几倍、腰斩、暴跌九成）',
+     'avoid': '前后两个数口径不一致时别用；倍数若是推算必须标“约”', 'params': 'from, to, mult'},
+    {'id': 'stats', 'name': '多指标排开', 'group': '数和钱', 'img': 'stats.jpg',
+     'use': '两到四个同源同口径的数字并列认一认（营收、利润、现金流）',
+     'avoid': '超过 4 个指标太密看不清；不同单位/来源的数别硬摆一起', 'params': 'items(label, value, at)'},
+    {'id': 'bars', 'name': '柱状对比', 'group': '数和钱', 'img': 'bars.jpg',
+     'use': '两三个数直观比高低，突出“差了一大截”的视觉压迫感',
+     'avoid': '超过 5 根柱子改用 ranking；两个几乎一样高的数别用柱子硬比', 'params': 'bars, gap, floor'},
+    {'id': 'versus', 'name': '悬殊面积对比', 'group': '数和钱', 'img': 'versus.jpg',
+     'use': '两样本该相配的东西差得离谱（如千亿估值 vs 几亿收入），用圆面积冲击',
+     'avoid': '差距不到 2 倍看不出反差，普通逐项对比改用 compare', 'params': 'items(tag.value)'},
+    {'id': 'chart', 'name': '多期柱/累计图', 'group': '数和钱', 'img': 'chart.jpg',
+     'use': '一串数字按年/按季变化或按年累计增长',
+     'avoid': '只有 2 个时间点别画整张图表，改用 change；数据须逐点有出处', 'params': 'x, values, draw, total'},
+    {'id': 'line', 'name': '真实走势日线', 'group': '数和钱', 'img': 'line.jpg',
+     'use': '股价、金价、利率等真实日收盘走势，支持关键点标注与历史低位虚线',
+     'avoid': '严禁手编假点画假曲线！拿不到真实序列就改用 number 或 bars', 'params': 'data.points, draw, marks, level, focus'},
+    {'id': 'share', 'name': '占比份额', 'group': '数和钱', 'img': 'share.jpg',
+     'use': '展示整体里某一部分占了多大份额（市场占比、成本构成）',
+     'avoid': '分块超过 5 块会碎成一片，小项合并为“其他”', 'params': 'parts, focus'},
+    {'id': 'ranking', 'name': '多方排行榜', 'group': '数和钱', 'img': 'ranking.jpg',
+     'use': '五家以上排队比名次，主角那一条用强调色拎出来',
+     'avoid': '只有两三家别用排行榜，改用 bars；排名年份口径要统一', 'params': 'rows, climb, focus'},
+    {'id': 'compare', 'name': '甲乙逐项对比', 'group': '数和钱', 'img': 'compare.jpg',
+     'use': '两方在 2–4 个维度上正面交锋（参数、模式、前后方案）',
+     'avoid': '行数超过 4 行观众根本读不完；两侧尽量配真 Logo/实拍别只写字', 'params': 'left, right, rows, win'},
+    {'id': 'calc', 'name': '假设测算卡', 'group': '数和钱', 'img': 'calc.jpg',
+     'use': '“如果你当时投入 X，现在会变成 Y”类情景测算',
+     'avoid': '输入参数没出处别瞎拍脑袋，假设条件要透明', 'params': 'inputs, result'},
+    {'id': 'stack', 'name': '钞票/体量堆叠', 'group': '数和钱', 'img': 'stack.jpg',
+     'use': '把抽象巨款具象化成一叠叠实物/钞票的视觉体量',
+     'avoid': '单张代表的单位与总数算不拢时别用', 'params': 'n, unit, total'},
+    {'id': 'grid', 'name': '百格点阵', 'group': '数和钱', 'img': 'grid.jpg',
+     'use': '“每 100 个人里有 15 个”这类直观比例感受（裁员、中签、渗透率）',
+     'avoid': '总数数不清或比例极端微小（<1%）时改用 number', 'params': 'total, active, label'},
+
+    # 关系和结构
+    {'id': 'discs', 'name': '照片圆盘阵', 'group': '关系和结构', 'img': 'discs.jpg',
+     'use': '几家公司/几个人物并列登场，念到谁亮谁，演收购或出局',
+     'avoid': '圆盘超过 6 个会挤成一团；同一家公司全片必须保持同一品牌色', 'params': 'items(photo, color, at)'},
+    {'id': 'network', 'name': '资金/股权关系网', 'group': '关系和结构', 'img': 'network.jpg',
+     'use': '钱怎么流、谁投资了谁、股权转了一圈回到谁手里',
+     'avoid': '超过 6 个节点容易变蜘蛛网；边上的金额和持股比例必须查财报', 'params': 'nodes, links, steps'},
+    {'id': 'flow', 'name': '步骤流程图', 'group': '关系和结构', 'img': 'flow.jpg',
+     'use': '一件事分几步走、产业链上下游、几个条件成不成立（打勾/打叉）',
+     'avoid': '单纯因果递进用 chain 更利落；每一步尽量给具体名词别写长句子', 'params': 'nodes(pos), links, steps'},
+    {'id': 'chain', 'name': '因果传导链', 'group': '关系和结构', 'img': 'chain.jpg',
+     'use': '3–4 环“打仗 → 油价 → 通胀 → 利率”一环扣一环传导，极适合竖窗板',
+     'avoid': '超过 4 环一屏太挤；每环标题控制在 2–6 字，不抄整句字幕', 'params': 'items(at, title, value, img)'},
+    {'id': 'tree', 'name': '结构拆解树', 'group': '关系和结构', 'img': 'tree.jpg',
+     'use': '把一个大公司/大业务/大成本树状拆成几个子块',
+     'avoid': '超过三层太复杂看不清；拆解逻辑须来自正式财报/文件', 'params': 'root, children'},
+    {'id': 'timeline', 'name': '历史时间线', 'group': '关系和结构', 'img': 'timeline.jpg',
+     'use': '3–6 个有明确年份/日期的关键历史节点先后推进',
+     'avoid': '没有先后因果的时间流水账别用；节点日期必须逐条核验', 'params': 'nodes(year, title, at)'},
+    {'id': 'map', 'name': '地图与航线', 'group': '关系和结构', 'img': 'map.jpg',
+     'use': '国家/城市分工、产地与航线、跨国资金流向',
+     'avoid': '涉中国疆域必须使用有审图号的标准地图；无关地理的别硬套地图', 'params': 'nodes(lon, lat), links, steps'},
+    {'id': 'cards3d', 'name': '3D 卡片挑出', 'group': '关系和结构', 'img': 'cards3d.jpg',
+     'use': '在一堆同类选项/公司/产品中，镜头推近拎出最关键的那一张',
+     'avoid': '只有两张卡别用 3D 排阵，改用 frames 或 compare', 'params': 'cards, key, keyAt'},
+    {'id': 'board', 'name': '自由世界白板', 'group': '关系和结构', 'img': '00_sheet.jpg',
+     'use': '上面都对不上，但需要把圆盘、卡片、数字、连线放在同一个空间里讲',
+     'avoid': '不要在一张板里塞满十几个互不相关的元素；记得给镜头移动落点', 'params': 'nodes, links, steps, layout'},
+
+    # 人物
+    {'id': 'person', 'name': '人物立于巨字前', 'group': '人物', 'img': 'person.jpg',
+     'use': '无人模式灵魂镜头：当事人高清抠像站前景，身后巨字随台词翻动',
+     'avoid': '抠像边缘毛糙/有蓝边先跑 matte_despill.py；不要用低清模糊图硬抠', 'params': 'img, words, color, flip, cards'},
+    {'id': 'profile', 'name': '人物档案卡', 'group': '人物', 'img': 'profile.jpg',
+     'use': '关键人物首次出场：交代姓名、头衔与 2–3 条核实过的履历事实',
+     'avoid': '事实别超 3 条；人名和头衔须按发布日核实最新任职状态', 'params': 'name, title, photo, facts'},
+    {'id': 'quote', 'name': '当事人原话卡', 'group': '人物', 'img': 'quote.jpg',
+     'use': '引用关键人物的一句真实原话（无可用原声视频时），高亮核心词',
+     'avoid': '严禁编造或改写“大概意思”当原话！必须逐字核对出处', 'params': 'text, who, hl'},
+    {'id': 'host', 'name': '真人口播层 (host.js)', 'group': '人物', 'img': '00_sheet.jpg',
+     'use': '真人口播全屏景别跳（zoom）、身后挂墙（items）、换织物世界（swap）、圆窗/竖窗',
+     'avoid': '口播帧率必须按原片抽帧；挂墙卡片别压人脸（先用 face_guard.py 检查）', 'params': 'zoom, items, swap, host:pip|window'},
+
+    # 真画面和证据
+    {'id': 'footage', 'name': '全屏真实实拍', 'group': '真画面与证据', 'img': 'footage.jpg',
+     'use': '官方发布会、工厂车间、人物现场等真实高清画面，带极缓推近',
+     'avoid': '全片同一段实拍只能用一次、严禁循环播放；出处必须进 CREDITS', 'params': 'img|clip, push, focus, badge'},
+    {'id': 'montage', 'name': '快切串烧+前景钉物', 'group': '真画面与证据', 'img': 'montage.jpg',
+     'use': '用 4–8 段实拍快速建立“这件事无处不在”的体感，前景可钉核心词',
+     'avoid': '单段素材太碎（<0.5s）会眼花；严禁重复拿同一条片裁切凑数', 'params': 'items, pin'},
+    {'id': 'frames', 'name': '多画框并列', 'group': '真画面与证据', 'img': 'frames.jpg',
+     'use': '2–3 样有真实画面的事物并排对照（如芯片 vs 数据中心）',
+     'avoid': '超过 3 个画框单格太小看不清细节', 'params': 'items(label, at), pin, fill'},
+    {'id': 'article', 'name': '原文截图刷黄', 'group': '真画面与证据', 'img': 'article.jpg',
+     'use': '观众可能不信的数据或表态：上真实新闻/财报截图，荧光笔逐字刷黄',
+     'avoid': '能截真网页就别用 mock；荧光笔高亮的字必须与截图原文一字不差', 'params': 'img, hl, zoom, hlAt'},
+    {'id': 'docpage', 'name': '逐字条款页', 'group': '真画面与证据', 'img': 'docpage.jpg',
+     'use': '法规条文、公告原文、合同条款的逐字展示与重点标出',
+     'avoid': '禁止断章取义拼接原文；找不到原始出处就不要硬造', 'params': 'title, lines, hl'},
+    {'id': 'desk', 'name': '新闻桌面摊开', 'group': '真画面与证据', 'img': 'desk.jpg',
+     'use': '多家权威媒体同时报道同一事件，截图依次落桌、圈注、盖章',
+     'avoid': '截图里不要混入营销号或来源不明的截图', 'params': 'items(img, at, hl), all, read'},
+    {'id': 'popup', 'name': '证据弹出小窗', 'group': '真画面与证据', 'img': 'popup.jpg',
+     'use': '在现有画面之上临时拎出一份短证据或 1–2 秒反应原声',
+     'avoid': 'board 系列镜头直接用 pop 步骤更自然；别盖住关键主内容太久', 'params': 'img|clip, back'},
+    {'id': 'headlines', 'name': '媒体标题墙', 'group': '真画面与证据', 'img': 'headlines.jpg',
+     'use': '舆论沸腾、说法众多，满屏标题里精准挑出最关键的一句',
+     'avoid': '每条标题都要有真实来源，不要 AI 编假新闻标题', 'params': 'items, pick, mark'},
+    {'id': 'device', 'name': '设备/产品界面', 'group': '真画面与证据', 'img': 'device.jpg',
+     'use': '展示 App、网站、AI 产品真实界面并推近高亮操作区',
+     'avoid': '截图要记下产品版本和日期，避免过时旧界面误导观众', 'params': 'img, hl, zoom, label'},
+
+    # 结构与包装
+    {'id': 'title', 'name': '片名 / 章节卡', 'group': '结构与包装', 'img': 'title.jpg',
+     'use': '正式片名落版或中长片的大章节切换',
+     'avoid': '90 秒内短片别塞 3 张章节卡；章节标题控制在 8 字内', 'params': 'title, brow, kind, items'},
+    {'id': 'agenda', 'name': '长片目录进度', 'group': '结构与包装', 'img': 'agenda.jpg',
+     'use': '中长片开头预告“今天讲三件事”，以及每章开始时亮出当前章',
+     'avoid': '目录项别超过 5 条；短片没必要上目录', 'params': 'items, at, cur'},
+    {'id': 'statement', 'name': '核心金句大字', 'group': '结构与包装', 'img': 'statement.jpg',
+     'use': '把一段讲完后的核心判断压成一句极短金句（配底层真图更佳）',
+     'avoid': '千万别把整句口播字幕抄进大字里复读！全片短片最多 3 次', 'params': 'lines, hl, at, items'},
+    {'id': 'flash', 'name': '开头快闪钩子', 'group': '结构与包装', 'img': 'flash.jpg',
+     'use': '片头 3 秒抓人：全网都在提的一个词配高频真实素材快闪',
+     'avoid': '不要用在片中平缓解释段；快闪素材同样禁止循环复用', 'params': 'keyword, items'},
+    {'id': 'bubble', 'name': '误区/普遍说法气泡', 'group': '结构与包装', 'img': 'bubble.jpg',
+     'use': '先摆出“很多人以为……”的普遍误区，下一镜立刻反转打脸',
+     'avoid': '气泡里别写真实素人可识别的头像/昵称，用泛化虚构昵称', 'params': 'items, deny'},
+]
+
+# 竖屏 34 个场景（20 个新版 vpro 精装组件 + 14 个旧版 v- 独有补充场景，均源自 kit/VERTICAL.md）
+VPRO_SCENES = [
+    {'id': 'vp-words', 'name': '口播重词卡点', 'group': '精装 · 故事与口播', 'use': '一两个要记住的核心词，卡着口播说到的那个字啪地亮出来', 'avoid': '别把一整句字幕全放进 words 里复读', 'params': 'words, en, zoom, fx'},
+    {'id': 'vp-newspile', 'name': '新闻卡摞叠', 'group': '精装 · 故事与口播', 'use': '这件事各家都在报：新闻卡一张张飞下去摞成一摞，最后可盖章', 'avoid': '不要塞超过 6 张卡；只用真实媒体截图或核实标题', 'params': 'items, bg, brow, stamp'},
+    {'id': 'vp-person', 'name': '当事人抠像+原话', 'group': '精装 · 故事与口播', 'use': '当事人高清抠像站前面，原话打出、巨字从身后滑出', 'avoid': '没有真实清晰人物图别硬用，改用 vp-quote', 'params': 'cut, lines, quote, name'},
+    {'id': 'vp-reject', 'name': '反转/被拒砸字', 'group': '精装 · 故事与口播', 'use': '强转折或被拒绝：一个重词砸下，下一个词从头顶落下（可配道具）', 'avoid': '一条片最多用 1–2 次，连着用会显得很刻意', 'params': 'stamp, drop, props'},
+    {'id': 'vp-paper', 'name': '报头原文刷黄', 'group': '精装 · 故事与口播', 'use': '带报头的白纸证据转正，镜头推近到那一行荧光笔刷黄', 'avoid': '白纸只留给真截图证据，不要放随便编的总结文字', 'params': 'img, mast, hl, tag'},
+    {'id': 'vp-verdict', 'name': '全片最重结论', 'group': '精装 · 故事与口播', 'use': '全片最重的一锤定音结论镜（标 hero:true，带重拍节奏）', 'avoid': '全片只能用一次！标多个 hero 等于全都不重', 'params': 'lines, cut, note, hero:true'},
+    {'id': 'vp-voices', 'name': '各方表态被压下', 'group': '精装 · 故事与口播', 'use': '几个人纷纷表态，随后被一句更有分量的话压下去', 'avoid': '各方观点没冲突/递进时别用，普通列举改用 vp-list', 'params': 'items, deny, bar'},
+    {'id': 'vp-number', 'name': '收尾巨数(可置人后)', 'group': '精装 · 故事与口播', 'use': '用一个核心大数字定调或收尾；有抠像时巨数真的站在她身后', 'avoid': '不要塞两个以上大数字；注意选亮/深色与背景拉出对比', 'params': 'value, unit, label, pct'},
+    {'id': 'vp-ask', 'name': '抛问观众大问号', 'group': '精装 · 故事与口播', 'use': '把核心疑问抛给观众：背后压巨大问号，拉近注意力', 'avoid': '不是真正设问句别硬挂问号', 'params': 'lines, at, zoom'},
+    {'id': 'vp-bars', 'name': '3D 长方柱对比', 'group': '精装 · 图形镜头', 'use': '几个数在斜台面上比高低，主角那根用主题强调色浮起来', 'avoid': '超过 5 根柱子太细，改用 vp-rank', 'params': 'items(hl), unit, title'},
+    {'id': 'vp-versus', 'name': '双边正面对决', 'group': '精装 · 图形镜头', 'use': '两样东西面对面比较，可用 win 让胜出一方高亮', 'avoid': '超过两个对比对象改用 vp-list 或 vp-rank', 'params': 'left, right, win'},
+    {'id': 'vp-chain', 'name': '因果传导链', 'group': '精装 · 图形镜头', 'use': '3–4 环一环扣一环讲清机制链，支持每环配小图或数值', 'avoid': '超过 4 环竖屏放不下，拆两镜讲', 'params': 'items(value, sub, img)'},
+    {'id': 'vp-list', 'name': '要点逐条翻出', 'group': '精装 · 图形镜头', 'use': '几条要点一条条翻出来，可带打勾/打叉（mark:ok/no）', 'avoid': '每条别超过 12 个字，否则会变成 PPT 文字墙', 'params': 'items(mark, hl)'},
+    {'id': 'vp-line', 'name': '真实走势画线', 'group': '精装 · 图形镜头', 'use': '走势线从左画到右，带关键点标记（必须注明真实来源）', 'avoid': '无真实数据序列禁止手编点位', 'params': 'data, marks, drawTo, source'},
+    {'id': 'vp-photo', 'name': '大窗主图证据', 'group': '精装 · 图形镜头', 'use': '一张核心真实照片当主角大窗转入，配标签与出处', 'avoid': '模糊低像素图别放大当主角', 'params': 'img, tags, source'},
+    {'id': 'vp-quote', 'name': '人物引语卡', 'group': '精装 · 图形镜头', 'use': '没有抠像时引用一句真实原话，配小圆头像和头衔', 'avoid': '不要把旁白总结伪装成名人原话', 'params': 'lines, name, tag, img'},
+    {'id': 'vp-timeline', 'name': '日期节点时间线', 'group': '精装 · 图形镜头', 'use': '3–5 个带具体日期/年份的先后节点依次亮起', 'avoid': '没明确日期顺序的内容改用 vp-list', 'params': 'items(date, text, hl)'},
+    {'id': 'vp-share', 'name': '圆环占比图', 'group': '精装 · 图形镜头', 'use': '突出一个核心百分比：圆环平滑画到目标比例', 'avoid': '多个并列百分比对比改用 vp-bars', 'params': 'value, label, note'},
+    {'id': 'vp-rank', 'name': '横条排行榜', 'group': '精装 · 图形镜头', 'use': '有名次顺序的多方横条排行，高亮主角行', 'avoid': '只有 2 项别用排行，改用 vp-versus', 'params': 'items(hl)'},
+    {'id': 'vp-chapter', 'name': '分段章节小标', 'group': '精装 · 图形镜头', 'use': '中长竖屏视频的段落切换小标题', 'avoid': '30–60 秒短竖屏不要硬塞章节卡打断节奏', 'params': 'title, no, en'},
+    # 14 个旧版 v- 独有补充场景（vp- 中没有，可在同一条竖屏片里直接混用）
+    {'id': 'v-clip', 'name': '实拍宽带画面', 'group': '补充 · 画面与手机', 'use': '实拍视频/现场图放在中间宽带里，顶部标题+叠标签数字', 'avoid': '素材与当前台词无关时别硬放凑时长；严禁循环素材', 'params': 'clip|img, title, tags, source'},
+    {'id': 'v-phone', 'name': '竖屏手机滑动框', 'group': '补充 · 画面与手机', 'use': '展示 App、网页、评论区竖屏截图，支持屏幕往下滚动', 'avoid': '横版截图别硬塞进手机框（改用 vp-paper 或 v-doc）', 'params': 'img, title, scroll, tags'},
+    {'id': 'v-collage', 'name': '多图并列拼贴', 'group': '补充 · 画面与手机', 'use': '2–4 张照片一张张贴上来举例（几款产品/几个现场/几个人）', 'avoid': '超过 4 张太挤；照片之间没并列关系别硬拼', 'params': 'title, items(img, label, at)'},
+    {'id': 'v-meme', 'name': '梗图/网友吐槽卡', 'group': '补充 · 画面与手机', 'use': '调侃、自嘲或展示网友反应，让节奏轻松一下', 'avoid': '一条片最多两次；严肃财报数据段别用梗图', 'params': 'img, title, caption'},
+    {'id': 'v-table', 'name': '多列横向对比表', 'group': '补充 · 表格与算账', 'use': '三样以上的对象按多维度横着比，一行行翻出并高亮主角列', 'avoid': '超过 4 列 6 行手机上看不清；格子里别写长句子', 'params': 'title, cols, rows, rowAt, hlCol'},
+    {'id': 'v-data', 'name': '多行指标名+数', 'group': '补充 · 表格与算账', 'use': '一句话里报出 2–4 个并列指标（左名字、右数字）', 'avoid': '只有一个数改用 vp-number；要比高低改用 vp-bars', 'params': 'title, rows(label, value, hl, at)'},
+    {'id': 'v-move', 'name': '数字原地翻变', 'group': '补充 · 表格与算账', 'use': '同一个数从 A 变成 B（暴跌、翻倍、腰斩），强调变化幅度', 'avoid': '只有一个静态数别用，改用 vp-number', 'params': 'title, from, to, delta, at'},
+    {'id': 'v-sum', 'name': '逐项累加算总账', 'group': '补充 · 表格与算账', 'use': '几项成本或收入一笔笔加上去，底下落出合计总数', 'avoid': '不是加法关系的几个数别用（改用 v-data）', 'params': 'title, items, total'},
+    {'id': 'v-quiz', 'name': '互动选择题', 'group': '补充 · 互动与口播', 'use': '开头或反转前抛一道选择题让观众先猜，再亮出正确答案', 'avoid': '答案一眼看穿时别用；一条片最多用一次', 'params': 'q, options, answer, at'},
+    {'id': 'v-brand', 'name': '品牌/公司色块墙', 'group': '补充 · 互动与口播', 'use': '行业点名：几家公司/几个国家色块并排，说到谁亮谁', 'avoid': '超过 6 家太挤；要比数值大小改用 vp-bars', 'params': 'title, items(name, sub, keep), dimAt'},
+    {'id': 'v-host', 'name': '纯口播景别切', 'group': '补充 · 互动与口播', 'use': '主持人对着镜头说观点/打招呼/收尾，配合名字条与景别跳', 'avoid': '一口气超过 8 秒不换景别也不出东西会显闷', 'params': 'zoom, name, role, caption'},
+    {'id': 'v-host-cards', 'name': '口播胸前弹卡片', 'group': '补充 · 互动与口播', 'use': '一边口播，胸前一张张弹出 2–3 个选项/要点小卡', 'avoid': '超过 3 张卡改用 vp-list；每张卡别写长句子', 'params': 'items(text, hl, at)'},
+    {'id': 'v-host-bubbles', 'name': '口播头两侧气泡', 'group': '补充 · 互动与口播', 'use': '转述“有人说…/网友问…”时，气泡在主持人头两侧冒出', 'avoid': '单条气泡超过 14 个字会挡画面', 'params': 'items(text, side, at)'},
+    {'id': 'v-host-sides', 'name': '口播两侧人物/公司照', 'group': '补充 · 互动与口播', 'use': '提到一两个当事人或两家对手时，照片卡立在主持人两侧', 'avoid': '没有真照片时改用 v-host-cards', 'params': 'items(img, name, tag, at)'},
+]
+
+
+def slice_vpro_previews():
+    """从仓库已有的竖屏拼图（frames.jpg 8 格 + gallery12.jpg 2×6 格）自动裁出 20 张单组件预览图到 kit/gallery/vpro/。"""
+    from PIL import Image
+    out_dir = ROOT / 'kit' / 'gallery' / 'vpro'
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. 前 8 个故事/口播组件：examples/nvda-vertical/frames.jpg（8 列，格间 6px 黑缝）
+    f8 = ROOT / 'examples' / 'nvda-vertical' / 'frames.jpg'
+    ids8 = ['vp-words', 'vp-newspile', 'vp-person', 'vp-reject', 'vp-paper', 'vp-verdict', 'vp-voices', 'vp-number']
+    if f8.is_file():
+        im = Image.open(f8)
+        W, H = im.size
+        gap = 6
+        cw = (W - gap * (len(ids8) - 1)) / len(ids8)
+        for i, cid in enumerate(ids8):
+            x0 = int(round(i * (cw + gap)))
+            x1 = int(round(x0 + cw))
+            im.crop((x0, 0, min(W, x1), H)).save(out_dir / f'{cid}.jpg', quality=92)
+
+    # 2. 后 12 个图形/提问组件：examples/vpro-gallery/gallery12.jpg（2 行 × 6 列，格间 6px 缝）
+    g12 = ROOT / 'examples' / 'vpro-gallery' / 'gallery12.jpg'
+    ids12 = [
+        'vp-ask', 'vp-bars', 'vp-versus', 'vp-chain', 'vp-list', 'vp-line',
+        'vp-photo', 'vp-quote', 'vp-timeline', 'vp-share', 'vp-rank', 'vp-chapter',
+    ]
+    if g12.is_file():
+        im = Image.open(g12)
+        W, H = im.size
+        cols, rows, gap = 6, 2, 6
+        cw = (W - gap * (cols - 1)) / cols
+        ch = (H - gap * (rows - 1)) / rows
+        for idx, cid in enumerate(ids12):
+            r, c = divmod(idx, cols)
+            x0 = int(round(c * (cw + gap)))
+            y0 = int(round(r * (ch + gap)))
+            x1 = int(round(x0 + cw))
+            y1 = int(round(y0 + ch))
+            im.crop((x0, y0, min(W, x1), min(H, y1))).save(out_dir / f'{cid}.jpg', quality=92)
+
+
+def load_prop_styles() -> list:
+    p = ROOT / 'kit' / 'prop_styles.json'
+    if not p.is_file():
+        return []
+    data = json.loads(p.read_text(encoding='utf-8-sig'))
+    return data.get('styles', [])
+
+
+def build_html() -> str:
+    slice_vpro_previews()
+    props = load_prop_styles()
+    vpro_items = []
+    for sc in VPRO_SCENES:
+        img_rel = f'vpro/{sc["id"]}.jpg' if (ROOT / 'kit' / 'gallery' / 'vpro' / f'{sc["id"]}.jpg').is_file() else ''
+        vpro_items.append({**sc, 'img': img_rel})
+    payload = {
+        'horiz': HORIZ_SCENES,
+        'vpro': vpro_items,
+        'props': [
+            {
+                'id': x['id'],
+                'zh': x['zh'],
+                'img': f'../assets/prop_styles/{x["id"]}.png' if (ROOT / 'kit' / 'assets' / 'prop_styles' / f'{x["id"]}.png').is_file() else '',
+                'topics': x.get('topics', ''),
+                'dark': bool(x.get('dark', True)),
+                'light': bool(x.get('light', True)),
+                'shadow': x.get('shadow', 'soft'),
+                'note': x.get('note', ''),
+            }
+            for x in props
+        ],
+    }
+    data_json = json.dumps(payload, ensure_ascii=False).replace('</', '<\\/')
+
+    return f'''<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>wallstreet-explainer · 选景词典与开工单</title>
+<style>
+:root {{
+  --bg: #0f1115;
+  --panel: #161920;
+  --panel2: #1d212a;
+  --line: #292f3c;
+  --text: #eef1f6;
+  --muted: #98a2b3;
+  --gold: #dfb45f;
+  --gold-dim: rgba(223, 180, 95, .14);
+  --red: #e57373;
+  --red-dim: rgba(229, 115, 115, .12);
+  --green: #69c98f;
+}}
+* {{ box-sizing: border-box; }}
+html, body {{ margin: 0; padding: 0; background: var(--bg); color: var(--text); font: 14px/1.55 "MiSans", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }}
+body {{ padding-bottom: 108px; }}
+header {{ position: sticky; top: 0; z-index: 40; background: rgba(15,17,21,.92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }}
+.wrap {{ max-width: 1280px; margin: 0 auto; padding: 0 20px; }}
+.topbar {{ display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 62px; flex-wrap: wrap; }}
+.brand {{ display: flex; align-items: baseline; gap: 10px; }}
+.brand h1 {{ margin: 0; font-size: 18px; letter-spacing: .02em; color: #fff; }}
+.brand span {{ color: var(--gold); font-size: 12px; font-weight: 600; background: var(--gold-dim); padding: 2px 8px; border-radius: 999px; }}
+.tabs {{ display: flex; gap: 6px; flex-wrap: wrap; }}
+.tab {{ background: transparent; color: var(--muted); border: 1px solid transparent; padding: 7px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; }}
+.tab:hover {{ color: #fff; background: var(--panel); }}
+.tab.active {{ color: #111; background: var(--gold); }}
+main {{ padding: 22px 0; }}
+.panel {{ display: none; }}
+.panel.active {{ display: block; }}
+.toolbar {{ display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }}
+.pills {{ display: flex; gap: 6px; flex-wrap: wrap; }}
+.pill {{ background: var(--panel); color: var(--muted); border: 1px solid var(--line); padding: 5px 12px; border-radius: 999px; cursor: pointer; font-size: 12px; }}
+.pill.active {{ border-color: var(--gold); color: var(--gold); background: var(--gold-dim); }}
+.search {{ background: var(--panel); color: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; min-width: 240px; outline: none; }}
+.search:focus {{ border-color: var(--gold); }}
+.grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }}
+.card {{ background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; transition: border-color .15s, transform .15s; }}
+.card:hover {{ border-color: #3f485c; }}
+.card.picked {{ border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }}
+.thumb {{ position: relative; aspect-ratio: 16/9; background: #0a0c10; overflow: hidden; cursor: zoom-in; }}
+.thumb.vpro {{ aspect-ratio: 4/5; background: #10131c; }}
+.thumb.prop {{ aspect-ratio: 4/3; display: flex; align-items: center; justify-content: center; padding: 14px; background: radial-gradient(circle at 50% 45%, #232836, #111319); }}
+.thumb.prop.light-only {{ background: radial-gradient(circle at 50% 45%, #f7f4ec, #e8e2d5); }}
+.thumb img {{ width: 100%; height: 100%; object-fit: cover; display: block; }}
+.thumb.vpro img {{ object-fit: contain; }}
+.thumb.prop img {{ object-fit: contain; max-height: 100%; max-width: 100%; }}
+.badge {{ position: absolute; left: 10px; top: 10px; background: rgba(10,12,16,.8); color: var(--gold); font-size: 11px; padding: 2px 8px; border-radius: 6px; border: 1px solid rgba(223,180,95,.35); }}
+.body {{ padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }}
+.head {{ display: flex; align-items: center; justify-content: space-between; gap: 8px; }}
+.title {{ font-size: 15px; font-weight: 700; color: #fff; }}
+.code {{ font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--gold); background: var(--panel2); padding: 2px 7px; border-radius: 5px; }}
+.use {{ font-size: 13px; color: #d6dce6; }}
+.avoid {{ font-size: 12px; color: var(--red); background: var(--red-dim); padding: 6px 9px; border-radius: 7px; border-left: 3px solid var(--red); }}
+.params {{ font-size: 11px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; }}
+.actions {{ margin-top: auto; padding-top: 6px; display: flex; gap: 8px; }}
+.btn {{ flex: 1; border: 1px solid var(--line); background: var(--panel2); color: #fff; padding: 7px 10px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600; }}
+.btn:hover {{ border-color: var(--gold); color: var(--gold); }}
+.btn.primary {{ background: var(--gold); color: #111; border-color: var(--gold); }}
+.btn.primary:hover {{ filter: brightness(1.06); color: #111; }}
+.form-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }}
+.box {{ background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }}
+.box h3 {{ margin: 0 0 12px; font-size: 15px; color: var(--gold); }}
+.field {{ margin-bottom: 12px; }}
+.field label {{ display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }}
+.field input[type="text"], .field textarea, .field select {{ width: 100%; background: var(--panel2); color: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; outline: none; }}
+.field input:focus, .field textarea:focus, .field select:focus {{ border-color: var(--gold); }}
+.choice-row {{ display: flex; gap: 8px; flex-wrap: wrap; }}
+.choice {{ padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); color: var(--muted); cursor: pointer; font-size: 13px; }}
+.choice.active {{ border-color: var(--gold); color: #111; background: var(--gold); font-weight: 700; }}
+.check-line {{ display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; cursor: pointer; }}
+.preview-box {{ background: #0a0c10; border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; white-space: pre-wrap; color: #e4e8f0; max-height: 360px; overflow: auto; }}
+.banner-tip {{ background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }}
+.cartbar {{ position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; background: rgba(18,21,28,.96); backdrop-filter: blur(12px); border-top: 1px solid var(--gold); padding: 12px 20px; }}
+.cart-inner {{ max-width: 1280px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }}
+.cart-tags {{ display: flex; gap: 6px; flex-wrap: wrap; align-items: center; max-width: 760px; }}
+.ctag {{ background: var(--gold-dim); color: var(--gold); border: 1px solid rgba(223,180,95,.35); padding: 3px 8px; border-radius: 6px; font-size: 12px; cursor: pointer; }}
+.ctag:hover {{ background: var(--red-dim); color: var(--red); border-color: var(--red); }}
+.modal {{ position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,.84); display: none; align-items: center; justify-content: center; padding: 24px; }}
+.modal.open {{ display: flex; }}
+.modal img {{ max-width: 92vw; max-height: 86vh; border-radius: 10px; border: 1px solid var(--line); }}
+.toast {{ position: fixed; right: 20px; top: 76px; z-index: 90; background: var(--green); color: #09130d; font-weight: 700; padding: 9px 16px; border-radius: 8px; display: none; }}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap topbar">
+    <div class="brand">
+      <h1>wallstreet-explainer 选景词典 & 开工单</h1>
+      <span>离线单文件</span>
+    </div>
+    <nav class="tabs">
+      <button class="tab active" data-tab="brief">01 快速开工单</button>
+      <button class="tab" data-tab="horiz">02 横屏场景（{len(HORIZ_SCENES)}）</button>
+      <button class="tab" data-tab="vpro">03 竖屏场景（{len(VPRO_SCENES)}）</button>
+      <button class="tab" data-tab="props">04 道具画风（{len(props)}）</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="tab-brief" class="panel active">
+    <div class="form-grid">
+      <div class="box">
+        <h3>第一步：定基本规格</h3>
+        <div class="field">
+          <label>1. 画幅</label>
+          <div class="choice-row" data-key="aspect">
+            <button class="choice active" data-val="横屏 16:9（B站 / YouTube）">横屏 16:9</button>
+            <button class="choice" data-val="竖屏 9:16（小红书 / 抖音 / 视频号，默认 vpro）">竖屏 9:16 (vpro)</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>2. 出镜模式</label>
+          <div class="choice-row" data-key="mode">
+            <button class="choice active" data-val="无人动效包装（配音 + 新闻实拍 + 当事人抠像）">无人出镜</button>
+            <button class="choice" data-val="真人口播包装（我有录好的口播视频）">真人口播</button>
+            <button class="choice" data-val="AI 数字主持人（Vidu 圆窗 / AutoDL 大画幅）">AI 数字人</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>3. 目标时长档位</label>
+          <div class="choice-row" data-key="length">
+            <button class="choice active" data-val="30–90 秒快节奏短片">30–90 秒短片</button>
+            <button class="choice" data-val="1.5–3 分钟标准深度短片">1.5–3 分钟标准片</button>
+            <button class="choice" data-val="5–10 分钟中长深度解读（需 brief.md + 反方证据）">5–10 分钟长片</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>4. 选题一句话（或想讲透的核心问题）</label>
+          <textarea id="f-topic" rows="3" placeholder="例如：为什么 AI 巨头一年砸 7000 亿美元买芯片，大家反而更怕泡沫？"></textarea>
+        </div>
+        <div class="field">
+          <label>5. 已有素材 / 口播文件路径（没有可留空）</label>
+          <input id="f-assets" type="text" placeholder="例如：D:/videos/host_raw.mp4（或留空让 AI 自己找素材）">
+        </div>
+      </div>
+
+      <div class="box">
+        <h3>第二步：勾选附加流程 & 实时生成派活指令</h3>
+        <div class="field">
+          <label>可选增效选项</label>
+          <label class="check-line"><input type="checkbox" id="c-roughcut"> 口播毛片先跑 roughcut.py 去口误和冷场</label>
+          <label class="check-line"><input type="checkbox" id="c-subwrap" checked> 字幕开启语义断句（短行不拆词）+ 防大字复读检查</label>
+          <label class="check-line"><input type="checkbox" id="c-face"> 有出镜时先跑 face_guard.py 自动测 faceY 并防压脸</label>
+          <label class="check-line"><input type="checkbox" id="c-match" checked> 写完文案先跑 match_shots.py 出一版导演表初稿</label>
+          <label class="check-line"><input type="checkbox" id="c-cache" checked> 渲染开启 --cache 增量缓存（改单镜免全片重渲）</label>
+        </div>
+        <div class="field">
+          <label>实时生成的 AI 开工指令（下方可一键复制）</label>
+          <div id="prompt-preview" class="preview-box"></div>
+        </div>
+        <div class="actions">
+          <button class="btn primary" id="btn-copy-top">复制这份开工指令给 AI</button>
+          <button class="btn" id="btn-reset">重置选项</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-horiz" class="panel">
+    <div class="toolbar">
+      <div class="pills" id="horiz-groups"></div>
+      <input class="search" id="horiz-q" placeholder="搜索场景名、用途、避坑点...">
+    </div>
+    <div class="grid" id="horiz-grid"></div>
+  </section>
+
+  <section id="tab-vpro" class="panel">
+    <div class="banner-tip">
+      <span>竖屏 9:16 新片默认优先用 <b>20 个精装 vp- 组件</b>，同时可自由混用 <b>14 个 v- 独有补充场景</b>（共 34 个，全带实渲预览图）。</span>
+      <button class="btn" style="flex:0 0 auto" onclick="openImg('../../examples/vpro-gallery/gallery12.jpg')">查看 12 组件合集样张</button>
+    </div>
+    <div class="toolbar">
+      <div class="pills" id="vpro-groups"></div>
+      <input class="search" id="vpro-q" placeholder="搜索 vp- 组件名、用途、避坑点...">
+    </div>
+    <div class="grid" id="vpro-grid"></div>
+  </section>
+
+  <section id="tab-props" class="panel">
+    <div class="banner-tip">
+      <span>每期片子只挑 <b>1 种道具画风</b>，保持全片插画/道具统一，不串味（来自 kit/prop_styles.json）。</span>
+      <div class="pills" id="props-filter">
+        <button class="pill active" data-pf="all">全部（{len(props)}）</button>
+        <button class="pill" data-pf="dark">适合深底</button>
+        <button class="pill" data-pf="light">适合浅底</button>
+      </div>
+    </div>
+    <div class="grid" id="props-grid"></div>
+  </section>
+</main>
+
+<div class="cartbar">
+  <div class="cart-inner">
+    <div class="cart-tags" id="cart-tags"></div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button class="btn" style="flex:0 0 auto;padding:8px 14px" id="btn-clear-cart">清空已选</button>
+      <button class="btn primary" style="flex:0 0 auto;padding:8px 18px" id="btn-copy-cart">复制成发给 AI 的开工话</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modal" onclick="this.classList.remove('open')">
+  <img id="modal-img" alt="样张预览">
+</div>
+<div class="toast" id="toast">已复制到剪贴板，直接粘贴发给 AI 即可</div>
+
+<script>
+const DATA = {data_json};
+const state = {{
+  aspect: '横屏 16:9（B站 / YouTube）',
+  mode: '无人动效包装（配音 + 新闻实拍 + 当事人抠像）',
+  length: '30–90 秒快节奏短片',
+  topic: '',
+  assets: '',
+  propStyle: '',
+  picked: [],
+  horizGroup: '全部',
+  vproGroup: '全部',
+  propFilter: 'all'
+}};
+
+function toast(msg) {{
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => el.style.display = 'none', 2200);
+}}
+
+function openImg(src) {{
+  const m = document.getElementById('modal');
+  document.getElementById('modal-img').src = src;
+  m.classList.add('open');
+}}
+
+function buildPrompt() {{
+  const lines = [
+    '请使用 wallstreet-explainer 帮我制作一条财经/科技解读视频，按流程每站停下来给我确认：',
+    `- 画幅：${{state.aspect}}`,
+    `- 出镜模式：${{state.mode}}`,
+    `- 目标时长：${{state.length}}`,
+    `- 选题：${{state.topic.trim() || '（待补充：请先给我 3 个备选切入角度）'}}`
+  ];
+  if (state.assets.trim()) lines.push(`- 已有素材/口播：${{state.assets.trim()}}`);
+  if (state.propStyle) {{
+    const ps = DATA.props.find(x => x.id === state.propStyle);
+    lines.push(`- 本期道具画风锁定：${{ps ? ps.zh + ' (' + ps.id + ')' : state.propStyle}}`);
+  }}
+  if (state.picked.length) {{
+    lines.push(`- 意向优先考虑的场景/组件：${{state.picked.join('、')}}（仅在语义贴合时使用，不硬凑）`);
+  }}
+  const opts = [];
+  if (document.getElementById('c-roughcut').checked) opts.push('口播毛片先用 scripts/roughcut.py 检出重录/冷场供我确认再粗剪');
+  if (document.getElementById('c-subwrap').checked) opts.push('字幕开启语义断句，并用 --check 确保画面大字不复读字幕');
+  if (document.getElementById('c-face').checked) opts.push('先用 scripts/face_guard.py 自动测 faceY 并检查挂墙元素不压脸');
+  if (document.getElementById('c-match').checked) opts.push('文案定稿后先用 scripts/match_shots.py 跑出导演表初稿');
+  if (document.getElementById('c-cache').checked) opts.push('渲染优先带 --cache 增量缓存，修改单镜免全片重渲');
+  if (opts.length) lines.push('- 流程要求：' + opts.join('；') + '。');
+  lines.push('请先从【站 0 选题与事实核查】开始。');
+  return lines.join('\\n');
+}}
+
+function updateUI() {{
+  document.getElementById('prompt-preview').textContent = buildPrompt();
+  const box = document.getElementById('cart-tags');
+  const tags = [];
+  if (state.propStyle) {{
+    const ps = DATA.props.find(x => x.id === state.propStyle);
+    tags.push(`<span class="ctag" onclick="toggleProp('${{state.propStyle}}')">画风: ${{ps ? ps.zh : state.propStyle}} ×</span>`);
+  }}
+  state.picked.forEach(id => {{
+    tags.push(`<span class="ctag" onclick="togglePick('${{id}}')">${{id}} ×</span>`);
+  }});
+  box.innerHTML = tags.length ? tags.join('') : '<span style="color:var(--muted);font-size:12px">还没加购场景/画风：可直接复制开工单，也可以切到上方画廊点选意向场景。</span>';
+}}
+
+function togglePick(id) {{
+  const i = state.picked.indexOf(id);
+  if (i >= 0) state.picked.splice(i, 1); else state.picked.push(id);
+  renderHoriz(); renderVpro(); updateUI();
+}}
+
+function toggleProp(id) {{
+  state.propStyle = state.propStyle === id ? '' : id;
+  renderProps(); updateUI();
+}}
+
+function copyPrompt() {{
+  const text = buildPrompt();
+  if (navigator.clipboard && navigator.clipboard.writeText) {{
+    navigator.clipboard.writeText(text).then(() => toast('已复制开工指令！直接粘给 AI 即可')).catch(() => fallbackCopy(text));
+  }} else fallbackCopy(text);
+}}
+function fallbackCopy(text) {{
+  const ta = document.createElement('textarea');
+  ta.value = text; document.body.appendChild(ta); ta.select();
+  document.execCommand('copy'); ta.remove();
+  toast('已复制开工指令！直接粘给 AI 即可');
+}}
+
+function renderHoriz() {{
+  const q = document.getElementById('horiz-q').value.trim().toLowerCase();
+  const list = DATA.horiz.filter(x =>
+    (state.horizGroup === '全部' || x.group === state.horizGroup) &&
+    (!q || (x.id + x.name + x.use + x.avoid + x.group).toLowerCase().includes(q))
+  );
+  document.getElementById('horiz-grid').innerHTML = list.map(x => {{
+    const on = state.picked.includes(x.id);
+    return `<article class="card ${{on ? 'picked' : ''}}">
+      <div class="thumb" onclick="openImg('${{x.img}}')">
+        <img src="${{x.img}}" alt="${{x.name}}" loading="lazy">
+        <span class="badge">${{x.group}}</span>
+      </div>
+      <div class="body">
+        <div class="head"><span class="title">${{x.name}}</span><span class="code">${{x.id}}</span></div>
+        <div class="use">${{x.use}}</div>
+        <div class="avoid"><b>别用在：</b>${{x.avoid}}</div>
+        <div class="params">常用参数：${{x.params}}</div>
+        <div class="actions">
+          <button class="btn ${{on ? 'primary' : ''}}" onclick="togglePick('${{x.id}}')">${{on ? '已加入购物车 ✓' : '+ 加入镜头购物车'}}</button>
+        </div>
+      </div>
+    </article>`;
+  }}).join('');
+}}
+
+function renderVpro() {{
+  const q = document.getElementById('vpro-q').value.trim().toLowerCase();
+  const list = DATA.vpro.filter(x =>
+    (state.vproGroup === '全部' || x.group === state.vproGroup) &&
+    (!q || (x.id + x.name + x.use + x.avoid + x.group).toLowerCase().includes(q))
+  );
+  document.getElementById('vpro-grid').innerHTML = list.map(x => {{
+    const on = state.picked.includes(x.id);
+    return `<article class="card ${{on ? 'picked' : ''}}">
+      ${{x.img ? `<div class="thumb vpro" onclick="openImg('${{x.img}}')">
+        <img src="${{x.img}}" alt="${{x.name}}" loading="lazy">
+        <span class="badge">${{x.group}}</span>
+      </div>` : ''}}
+      <div class="body">
+        <div class="head"><span class="title">${{x.name}}</span><span class="code">${{x.id}}</span></div>
+        <div class="use">${{x.use}}</div>
+        <div class="avoid"><b>别用在：</b>${{x.avoid}}</div>
+        <div class="params">参数：${{x.params}}</div>
+        <div class="actions">
+          <button class="btn ${{on ? 'primary' : ''}}" onclick="togglePick('${{x.id}}')">${{on ? '已加入购物车 ✓' : '+ 加入镜头购物车'}}</button>
+        </div>
+      </div>
+    </article>`;
+  }}).join('');
+}}
+
+function renderProps() {{
+  const list = DATA.props.filter(x =>
+    state.propFilter === 'all' || (state.propFilter === 'dark' ? x.dark : x.light)
+  );
+  document.getElementById('props-grid').innerHTML = list.map(x => {{
+    const on = state.propStyle === x.id;
+    const cls = !x.dark && x.light ? 'light-only' : '';
+    return `<article class="card ${{on ? 'picked' : ''}}">
+      ${{x.img ? `<div class="thumb prop ${{cls}}" onclick="openImg('${{x.img}}')">
+        <img src="${{x.img}}" alt="${{x.zh}}" loading="lazy">
+        <span class="badge">${{x.dark && x.light ? '深浅通吃' : (x.dark ? '深底专属' : '浅底专属')}}</span>
+      </div>` : ''}}
+      <div class="body">
+        <div class="head"><span class="title">${{x.zh}}</span><span class="code">${{x.id}}</span></div>
+        <div class="use"><b>适合题材：</b>${{x.topics}}</div>
+        <div class="params">深底: ${{x.dark ? '✓' : '×'}} · 浅底: ${{x.light ? '✓' : '×'}} · 阴影: ${{x.shadow}}</div>
+        ${{x.note ? `<div class="avoid"><b>注意：</b>${{x.note}}</div>` : ''}}
+        <div class="actions">
+          <button class="btn ${{on ? 'primary' : ''}}" onclick="toggleProp('${{x.id}}')">${{on ? '已选为本期画风 ✓' : '设为本期道具画风'}}</button>
+        </div>
+      </div>
+    </article>`;
+  }}).join('');
+}}
+
+// 初始化分组按钮
+function initGroups(elId, items, key, renderFn) {{
+  const groups = ['全部', ...new Set(items.map(x => x.group))];
+  const el = document.getElementById(elId);
+  el.innerHTML = groups.map(g => `<button class="pill ${{g === '全部' ? 'active' : ''}}" data-g="${{g}}">${{g}}</button>`).join('');
+  el.addEventListener('click', e => {{
+    const b = e.target.closest('.pill'); if (!b) return;
+    state[key] = b.dataset.g;
+    el.querySelectorAll('.pill').forEach(x => x.classList.toggle('active', x === b));
+    renderFn();
+  }});
+}}
+
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {{
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + b.dataset.tab));
+}}));
+document.querySelectorAll('.choice-row').forEach(row => row.addEventListener('click', e => {{
+  const b = e.target.closest('.choice'); if (!b) return;
+  state[row.dataset.key] = b.dataset.val;
+  row.querySelectorAll('.choice').forEach(x => x.classList.toggle('active', x === b));
+  updateUI();
+}}));
+document.getElementById('f-topic').addEventListener('input', e => {{ state.topic = e.target.value; updateUI(); }});
+document.getElementById('f-assets').addEventListener('input', e => {{ state.assets = e.target.value; updateUI(); }});
+['c-roughcut','c-subwrap','c-face','c-match','c-cache'].forEach(id => document.getElementById(id).addEventListener('change', updateUI));
+document.getElementById('horiz-q').addEventListener('input', renderHoriz);
+document.getElementById('vpro-q').addEventListener('input', renderVpro);
+document.getElementById('props-filter').addEventListener('click', e => {{
+  const b = e.target.closest('.pill'); if (!b) return;
+  state.propFilter = b.dataset.pf;
+  document.querySelectorAll('#props-filter .pill').forEach(x => x.classList.toggle('active', x === b));
+  renderProps();
+}});
+document.getElementById('btn-copy-top').addEventListener('click', copyPrompt);
+document.getElementById('btn-copy-cart').addEventListener('click', copyPrompt);
+document.getElementById('btn-clear-cart').addEventListener('click', () => {{ state.picked = []; state.propStyle = ''; renderHoriz(); renderVpro(); renderProps(); updateUI(); }});
+document.getElementById('btn-reset').addEventListener('click', () => {{
+  state.topic = ''; state.assets = ''; state.picked = []; state.propStyle = '';
+  document.getElementById('f-topic').value = ''; document.getElementById('f-assets').value = '';
+  renderHoriz(); renderVpro(); renderProps(); updateUI();
+}});
+
+initGroups('horiz-groups', DATA.horiz, 'horizGroup', renderHoriz);
+initGroups('vpro-groups', DATA.vpro, 'vproGroup', renderVpro);
+renderHoriz(); renderVpro(); renderProps(); updateUI();
+</script>
+</body>
+</html>
+'''
+
+
+def main():
+    sys.stdout.reconfigure(encoding='utf-8')
+    p = argparse.ArgumentParser(description='生成本地离线选景词典与开工单网页 kit/gallery/atlas.html')
+    p.add_argument('--out', default=str(ROOT / 'kit' / 'gallery' / 'atlas.html'))
+    args = p.parse_args()
+    outp = Path(args.out)
+    outp.parent.mkdir(parents=True, exist_ok=True)
+    outp.write_text(build_html(), encoding='utf-8')
+    print(f'已生成交互式选景词典与开工单：{outp}（横屏 {len(HORIZ_SCENES)} · 竖屏 vpro {len(VPRO_SCENES)} · 道具画风 {len(load_prop_styles())}）')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

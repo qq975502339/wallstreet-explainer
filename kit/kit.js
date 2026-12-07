@@ -463,12 +463,13 @@ async function use(F){
     if(A(sp.props).length&&!def.vert){const pc=camSeq(A(sp.cam).length?A(sp.cam):[{t:t0,cam:{x:960,y:540,s:1}}],.02);
      const base=f;f=t=>base(t)+L(pc(t),pc(t-1/30),1.2,A(sp.props).map(o=>prop({...o,at:o.at!=null?T(o.at):t0},t,{})).join(''));}
    F.shot(t0,t1,f);
-   out.push({i,scene:sp.scene,t0,t1,says:sp.says??'',enter,f,p});
+   out.push({i,scene:sp.scene,t0,t1,says:sp.says??'',enter,f,p,raw:sp});
    t0=t1;
   }
   lint(out);
   K.shots=out;
-  window.KIT_REPORT={shots:out.map(s=>({i:s.i,scene:s.scene,t0:+s.t0.toFixed(2),t1:+s.t1.toFixed(2),says:s.says,enter:s.enter})),warns:K.warns};
+  const ser=v=>{try{return JSON.stringify(v,(_,x)=>typeof x==='function'?String(x):x);}catch{return String(v);}};
+  window.KIT_REPORT={shots:out.map(s=>({i:s.i,scene:s.scene,t0:+s.t0.toFixed(3),t1:+s.t1.toFixed(3),says:s.says,enter:s.enter,spec:ser(s.raw),imgs:[...scanImgs(s.p)]})),warns:K.warns};
   return out;
  };
  // 整片的提醒（不是禁令：每一条答得上"为什么这里就该这样"就留着）
@@ -484,6 +485,24 @@ async function use(F){
    if(i>=1&&s.enter!=='cut'&&s.enter===out[i-1].enter)warn(`第 ${i}、${i+1} 镜连着用 enter:'${s.enter}'：同一种接法连用，观众会看出套路`);
    if(s.enter.startsWith('push')&&s.scene!=='person')warn(`${tag}用了 push（横推）：横推是"换一个并列的主角来说"（人换人最典型，两镜都是 person 最稳；公司换公司、并列的两件事也算）。这一镜是换主角吗？是就留着，不是就改 cut 或 blur`);
    const ph=[...scanImgs(s.p)].filter(x=>x.includes('assets/kit/ph/'));if(ph.length)warn(`${tag}还在用 ${ph.length} 个占位素材（assets/kit/ph/）：成片之前换成真素材`);
+   // 屏上大字不复读字幕机检（排除原文/引语证据镜，避免把底部字幕原封不动抄到大字里）
+   const QUOTE_LIKE=new Set(['article','docpage','quote','vp-paper','vp-quote','vp-person','v-doc','v-quote','headlines','desk']);
+   if(!QUOTE_LIKE.has(s.scene)){
+    const normSub=x=>String(x??'').replace(/[，。？！：；、,.?!:;…—“”"'（）()\[\]【】\s]/g,'').toLowerCase();
+    const beatTxt=(F.T.beats??[]).filter(b=>b.end>s.t0+.05&&b.start<s.t1-.05).map(b=>normSub(b.text)).join('');
+    if(beatTxt.length>=8){
+     const collect=(v)=>Array.isArray(v)?v.map(x=>typeof x==='string'?x:(x?.text??x?.t??x?.w??'')).join(''):(typeof v==='string'?v:'');
+     const cands=[collect(s.p.lines),collect(s.p.words),collect(s.p.text),s.scene==='statement'?collect(s.p.title):''].map(normSub).filter(x=>x.length>=8&&!/^[\d.,$€¥%万亿千百十+-]+$/.test(x));
+     for(const tx of cands){
+      let hits=0;for(let k=0;k<=tx.length-2;k++)if(beatTxt.includes(tx.slice(k,k+2)))hits++;
+      const ov=hits/Math.max(1,tx.length-1);
+      if(beatTxt.includes(tx)||ov>=.75){
+       warn(`${tag}画面大字「${tx.slice(0,18)}」与底部字幕高度重合（${Math.round((beatTxt.includes(tx)?1:ov)*100)}%）：屏幕中间别复读整句字幕，只留关键数字、标签或 2–6 字核心词`);
+       break;
+      }
+     }
+    }
+   }
   });
   // 配额上限：≤4 分钟守原短片上限；>4 分钟按每多 3 分钟放宽 1 档，酒红底按每 5 分钟最多 1 段
   const extra=dur>240?Math.ceil((dur-240)/180):0;

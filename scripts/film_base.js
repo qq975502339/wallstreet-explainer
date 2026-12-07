@@ -38,17 +38,58 @@ async function init(o={}){
  await Promise.all((o.preload??[]).map(n=>new Promise(r=>{const im=new Image();im.onload=im.onerror=r;im.src=A+n;})));
  await Promise.all((o.fonts??[]).map(f=>document.fonts.load(f)));
 
- // 字幕：一句超过 maxLen 个字就按逗号拆成短语，卡着字的时刻替换；原声插段用它自己的中文字幕
- const maxLen=o.subMax??20;
- const SUBS=T.beats.map(b=>({start:b.start,end:b.end+.15,text:b.text,id:b.id}));
- for(const i of T.inserts||[])for(const p of i.parts)SUBS.push({start:p.start,end:p.end,text:p.sub,id:null});
+ // 字幕：语义断句（不劈开数字/英文词组、按连接词/助词自然换行、去掉行末多余标点）；横屏默认 16 字宽、竖屏默认 13 字宽
+ const maxLen=o.subMax??(SH>SW?13:16);
+ const SUB_TOK=/[+\-−]?[$€¥£₩]?\d+(?:[,.:/]\d+)*(?:\s*(?:万亿|千亿|百亿|十亿|亿元|万元|亿|万|千|%|％|倍|年|月|日|天|秒|个|家|元|美元|美金|K|M|B|T))?|[A-Za-z][A-Za-z0-9_.+-]*|./g;
+ const SUB_BEFORE=['但是','不过','然而','因为','所以','而且','并且','如果','要是','其实','结果','于是','同时','反而','甚至','只是','也就是说','换句话说','意味着','比如','例如','相比','而不是','而是','不是','还有','然后','最后','关键是'];
+ const SUB_AFTER=['的','了','着','过','呢','吧','吗','啊','里','上','中','后','前','时','和','与','或'];
+ const subW=s=>[...String(s??'')].reduce((a,c)=>a+(/[㐀-鿿　-〿＀-￯]/.test(c)?1:/\s/.test(c)?.3:.55),0);
+ function splitLongClause(cl,lim){
+  const toks=[...cl.matchAll(SUB_TOK)].map(m=>m[0]);
+  if(subW(cl)<=lim||toks.length<=1)return [cl];
+  const res=[];let cur=toks;
+  while(subW(cur.join(''))>lim&&cur.length>1){
+   const tot=subW(cur.join('')),target=tot<=lim*1.85?tot/2:lim*.88,full=cur.join('');
+   let best=null,bestS=-1e9,acc=0,pref='';
+   for(let i=1;i<cur.length;i++){
+    const tk=cur[i-1];acc+=subW(tk);pref+=tk;const rem=tot-acc;
+    if(acc>lim+.05)break;if(acc<2)continue;
+    let sc=-Math.abs(acc-target)*1.4;if(rem<2.2)sc-=6;
+    const rest=full.slice(pref.length);
+    if(SUB_BEFORE.some(k=>rest.startsWith(k)))sc+=4.5;
+    if(SUB_AFTER.some(k=>pref.endsWith(k)))sc+=2.2;
+    if(sc>bestS){bestS=sc;best=i;}
+   }
+   if(best==null){let a=0;best=1;for(let i=1;i<cur.length;i++){a+=subW(cur[i-1]);if(a>lim)break;best=i;}}
+   res.push(cur.slice(0,best).join(''));cur=cur.slice(best);
+  }
+  if(cur.length)res.push(cur.join(''));return res;
+ }
+ function wrapSubChunks(txt,lim){
+  const parts=String(txt??'').split(/(?<=[，。？！：；、,.?!:;—])/).filter(Boolean),chunks=[];let cur='';
+  for(const p of parts){
+   if(subW(p)>lim){if(cur){chunks.push(cur);cur='';}chunks.push(...splitLongClause(p,lim));}
+   else if(cur&&subW(cur+p)>lim){chunks.push(cur);cur=p;}
+   else cur+=p;
+  }
+  if(cur)chunks.push(cur);
+  if(chunks.length>=2&&subW(chunks.at(-1).replace(/[，。？！：；、\s]+$/,''))<=2&&subW(chunks.at(-2)+chunks.at(-1))<=lim+1.5){
+   chunks[chunks.length-2]+=chunks.pop();
+  }
+  return chunks;
+ }
+ const SUBS=T.beats.map(b=>({start:b.start,end:b.end+.15,text:b.text,id:b.id,chunks:b.sub_chunks??null}));
+ for(const i of T.inserts||[])for(const p of i.parts)SUBS.push({start:p.start,end:p.end,text:p.sub,id:null,chunks:null});
  SUBS.sort((a,b)=>a.start-b.start);for(let i=0;i<SUBS.length-1;i++)SUBS[i].end=Math.min(SUBS[i].end,SUBS[i+1].start);
  function subText(s,t){
-  if(s.text.length<=maxLen||!s.id)return s.text.replace(/[。]$/,'');
-  const parts=s.text.split(/(?<=[，？：])/).filter(Boolean),chunks=[];let cur='';
-  for(const p of parts){if((cur+p).length>maxLen&&cur){chunks.push(cur);cur=p}else cur+=p}if(cur)chunks.push(cur);
-  const bb=BT[s.id];let idx=0,acc=0;for(let i=0;i<chunks.length;i++){if(t>=bb.chars[acc][1]-.05)idx=i;acc+=chunks[i].length}
-  return chunks[idx].replace(/[，。：]$/,'');}
+  if(s.chunks&&s.chunks.length){
+   let idx=0;for(let i=0;i<s.chunks.length;i++)if(t>=s.chunks[i].at-.05)idx=i;
+   return String(s.chunks[idx].text??'').replace(/[，。：；、,.:;—\s]+$/,'');
+  }
+  if(subW(s.text)<=maxLen||!s.id)return s.text.replace(/[，。：；、,.:;—\s]+$/,'');
+  const chunks=wrapSubChunks(s.text,maxLen);
+  const bb=BT[s.id];let idx=0,acc=0;for(let i=0;i<chunks.length;i++){if(bb?.chars?.[acc]&&t>=bb.chars[acc][1]-.05)idx=i;acc+=chunks[i].length;}
+  return chunks[idx].replace(/[，。：；、,.:;—\s]+$/,'');}
  const subAt=t=>{const s=SUBS.find(x=>t>=x.start&&t<x.end);return s?{text:s.text,html:`<div class="sub">${lat(subText(s,t))}</div>`}:null;};
 
  // 镜头登记：shot(起, 止, t=>这一帧的 HTML)
