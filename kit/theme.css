@@ -1,0 +1,159 @@
+/* kit/theme.css —— 8 套原创骨架换肤引擎样式层（通过 CSS 变量与 data-theme 属性无侵入联动全库 309 个组件）
+   默认 S01（或不调用 KIT.theme）时零侵入，保持原华尔街深石墨 G2 + 暖金画风 100% 不变。 */
+
+#stage[data-theme]:not([data-theme="S01"]),
+#stage[data-theme-custom="1"]{
+  --k-gold1:var(--kt-hot2,#f6dc8e);
+  --k-gold2:var(--kt-hot,#dfb45f);
+  --k-gold3:var(--kt-hot-lo,#b88c38);
+  --k-unit:var(--kt-hot2,#f6dc8e);
+  --k-cream:var(--kt-fg,#f4f2ec);
+  --ke-gold:var(--kt-hot,#dfb45f);
+  --ke-gold-hi:var(--kt-hot2,#f6dc8e);
+  --ke-ink:var(--kt-fg,#f4f2ec);
+  --ke-muted:var(--kt-muted,#98a4b8);
+  --ke-card:var(--kt-panel,rgba(21,25,33,.88));
+  --ke-card2:var(--kt-panel2,rgba(32,37,48,.92));
+  --ke-line:var(--kt-line,rgba(255,255,255,.16));
+}
+
+/* 舞台背景覆盖（当启用非默认皮肤时覆盖 .k-stage 底色，保留暗格匀速微漂能力） */
+#stage[data-theme]:not([data-theme="S01"]) .k-stage,
+#stage[data-theme-custom="1"] .k-stage{
+  background:radial-gradient(ellipse 58% 52% at var(--gx,50%) var(--gy,46%), var(--kt-bg) 0%, var(--kt-bg-mid) 58%, var(--kt-bg2) 100%) !important;
+}
+
+/* 6 种舞台纹理（grid / scan / paper / dots / grain / none） */
+#stage[data-tex="none"] .k-stage>.tex{background-image:none !important;opacity:0 !important}
+#stage[data-tex="grid"] .k-stage>.tex{
+  background-image:
+    linear-gradient(var(--kt-tex-ink,rgba(220,228,240,.12)) 1px,transparent 1px),
+    linear-gradient(90deg,var(--kt-tex-ink,rgba(220,228,240,.12)) 1px,transparent 1px),
+    linear-gradient(var(--kt-tex-sub,rgba(220,228,240,.04)) 1px,transparent 1px),
+    linear-gradient(90deg,var(--kt-tex-sub,rgba(220,228,240,.04)) 1px,transparent 1px) !important;
+  background-size:120px 120px,120px 120px,24px 24px,24px 24px !important;
+}
+#stage[data-tex="scan"] .k-stage>.tex{
+  background-image:repeating-linear-gradient(0deg,var(--kt-tex-ink,rgba(255,255,255,.07)) 0 2px,transparent 2px 7px) !important;
+  background-size:100% 7px !important;
+}
+#stage[data-tex="paper"] .k-stage>.tex{
+  background-image:radial-gradient(rgba(96,68,28,.13) 1.5px,transparent 2px) !important;
+  background-size:11px 13px !important;
+}
+#stage[data-tex="dots"] .k-stage>.tex{
+  background-image:radial-gradient(var(--kt-tex-ink,rgba(214,255,61,.18)) 2.5px,transparent 3px) !important;
+  background-size:36px 36px !important;
+}
+#stage[data-tex="grain"] .k-stage>.tex{
+  background-image:radial-gradient(rgba(255,244,220,.12) 1.2px,transparent 1.8px) !important;
+  background-size:7px 7px !important;
+}
+
+/* 浅色模式（S03 浅米纸面 / S04 商业白底杂志）：去暗角、反转卡片与文字确保高对比 */
+#stage[data-mode="light"] .k-vig{background:radial-gradient(ellipse 90% 86% at 50% 46%,transparent 55%,rgba(80,68,52,.14) 100%) !important}
+#stage[data-mode="light"] .k-grain{opacity:.05 !important}
+#stage[data-mode="light"] .ke-root{color:var(--kt-fg) !important}
+#stage[data-mode="light"] .ke-title{color:var(--kt-fg) !important;text-shadow:none !important}
+#stage[data-mode="light"] .ke-sub{color:var(--kt-muted) !important}
+#stage[data-mode="light"] .ke-note{color:var(--kt-muted) !important}
+#stage[data-mode="light"] .ke-card,
+#stage[data-mode="light"] .ke-win{
+  background:var(--kt-panel) !important;
+  color:var(--kt-fg) !important;
+  box-shadow:0 12px 32px rgba(20,24,36,.10) !important;
+}
+#stage[data-mode="light"] .ke-root svg text{fill:var(--kt-fg) !important}
+#stage[data-mode="light"] .ke-card .ke-num,
+#stage[data-mode="light"] .ke-root [style*="color:#fff"],
+#stage[data-mode="light"] .ke-root [style*="color: #fff"],
+#stage[data-mode="light"] .ke-root [style*="color:#f"]{color:var(--kt-fg) !important}
+#stage[data-mode="light"] .ke-root [style*="color:#9"],
+#stage[data-mode="light"] .ke-root [style*="color:#a"],
+#stage[data-mode="light"] .ke-root [style*="color:#b"],
+#stage[data-mode="light"] .ke-root [style*="color:#c"],
+#stage[data-mode="light"] .ke-root [style*="color:rgba(255"]{color:var(--kt-muted) !important}
+#stage[data-mode="light"] .ke-pill.green{background:rgba(47,158,91,.13) !important;color:#1b7340 !important;border-color:rgba(47,158,91,.42) !important}
+#stage[data-mode="light"] .ke-pill.red{background:rgba(210,60,60,.12) !important;color:#b91c1c !important;border-color:rgba(210,60,60,.40) !important}
+#stage[data-mode="light"] .ke-pill.blue{background:rgba(37,99,235,.12) !important;color:#1d4ed8 !important;border-color:rgba(37,99,235,.38) !important}
+#stage[data-mode="light"] .k-glass{background:var(--kt-panel) !important;border-color:var(--kt-line) !important;box-shadow:0 14px 36px rgba(20,24,36,.12) !important}
+#stage[data-mode="light"] .k-glass b,
+#stage[data-mode="light"] .k-glass .v,
+#stage[data-mode="light"] .k-chap b,
+#stage[data-mode="light"] .k-year{color:var(--kt-fg) !important;text-shadow:none !important}
+#stage[data-mode="light"] .k-num .g,
+#stage[data-mode="light"] .k-num .c,
+#stage[data-mode="light"] .k-num .cm,
+#stage[data-mode="light"] .k-num .u{
+  background:linear-gradient(180deg,var(--kt-hot) 0%,var(--kt-hot-lo) 100%) !important;
+  -webkit-background-clip:text !important;background-clip:text !important;color:transparent !important;
+}
+#stage[data-mode="light"] .k-num{filter:drop-shadow(0 4px 10px rgba(20,24,36,.15)) !important}
+
+/* 通用卡片圆角、边框、强调色同步（非默认皮肤生效） */
+#stage[data-theme]:not([data-theme="S01"]) .ke-card,
+#stage[data-theme-custom="1"] .ke-card{
+  background:var(--kt-panel) !important;
+  border-radius:var(--kt-radius,16px) !important;
+  border-width:var(--kt-border,1px) !important;
+  border-color:var(--kt-line) !important;
+}
+#stage[data-theme]:not([data-theme="S01"]) .ke-card.hl,
+#stage[data-theme-custom="1"] .ke-card.hl{
+  border-color:var(--kt-hot) !important;
+  box-shadow:0 16px 40px rgba(0,0,0,.22),0 0 0 1px var(--kt-hot) inset !important;
+}
+#stage[data-theme]:not([data-theme="S01"]) .ke-pill,
+#stage[data-theme-custom="1"] .ke-pill{
+  border-radius:var(--kt-radius,16px) !important;
+  border-color:var(--kt-hot) !important;
+  color:var(--kt-hot) !important;
+}
+
+/* 5 种标题强调形状（bar / underline / brush / bracket / circle） */
+#stage[data-shape="underline"] .ke-title{
+  display:inline-block;width:fit-content;
+  border-bottom:6px solid var(--kt-hot);padding-bottom:6px;
+}
+#stage[data-shape="brush"] .ke-title{
+  display:inline-block;width:fit-content;padding:0 10px;
+  background:linear-gradient(transparent 56%, var(--kt-hot-soft,rgba(200,75,49,.28)) 56%);
+}
+#stage[data-shape="bracket"] .ke-title{
+  display:inline-block;width:fit-content;padding:6px 20px;
+  border-left:5px solid var(--kt-hot);border-right:5px solid var(--kt-hot);
+}
+#stage[data-shape="circle"] .ke-brow::before{
+  width:14px !important;height:14px !important;border-radius:50% !important;
+}
+
+/* 5 种字幕样式（bar / stroke / box / pop / plain） */
+#stage[data-cap="bar"] .sub{
+  background:rgba(8,10,14,.80) !important;color:#fff !important;
+  border-left:8px solid var(--kt-hot,#dfb45f) !important;
+  padding:10px 28px !important;border-radius:4px !important;
+  width:fit-content !important;margin:0 auto !important;left:0 !important;right:0 !important;
+  -webkit-text-stroke:0 !important;text-shadow:none !important;
+}
+#stage[data-cap="stroke"] .sub{
+  background:transparent !important;color:#fff !important;
+  -webkit-text-stroke:8px rgba(8,10,14,.92) !important;paint-order:stroke fill !important;
+  text-shadow:0 4px 14px rgba(0,0,0,.65) !important;
+}
+#stage[data-cap="box"] .sub{
+  background:var(--kt-hot,#c84b31) !important;color:var(--kt-on-hot,#fff) !important;
+  padding:10px 30px !important;border-radius:var(--kt-radius,10px) !important;
+  width:fit-content !important;margin:0 auto !important;left:0 !important;right:0 !important;
+  font-weight:900 !important;-webkit-text-stroke:0 !important;text-shadow:none !important;
+}
+#stage[data-cap="pop"] .sub{
+  background:transparent !important;color:var(--kt-hot,#d6ff3d) !important;
+  font-weight:900 !important;
+  -webkit-text-stroke:9px #000 !important;paint-order:stroke fill !important;
+  text-shadow:0 4px 18px rgba(0,0,0,.7) !important;
+}
+#stage[data-cap="plain"] .sub{
+  background:transparent !important;color:var(--kt-fg,#f6efe4) !important;
+  -webkit-text-stroke:0 !important;text-shadow:0 2px 14px rgba(0,0,0,.7) !important;
+  letter-spacing:.06em !important;
+}

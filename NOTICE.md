@@ -41,6 +41,7 @@
 - `scripts/host_grade.py`、`scripts/host_audio.py`、`scripts/host_polish.py`（人脸锚定自动调光、边缘保真轻磨皮、底噪自测降噪修音至 -14 LUFS、无版权钢琴铺底合成与时长锁定精修）
 - `scripts/fonts.py` 与 `kit/fonts/library.json`（免费可商用中英数字体目录、一键下载安装、自动配通 `local.json` 与样张生成）
 - `references/presenter.md`（开拍前拍摄指导单）与 `references/scripting.md`（横屏长片量化节奏标尺、一图贯穿全片法、0–5s/40%/80% 留人钩子与情绪曲线挑乐）
+- `kit/themes.json`、`kit/theme.js`、`kit/theme.css` 与 `scripts/render_theme_gallery.mjs`（100% 原创 8 套全赛道骨架皮肤参数库 + CSS 变量整片一键换肤与混搭微调引擎，交互思路借鉴 `skin.tsx` MIT 参数化概念）
 
 **未合入**：对方 Remotion/React 引擎、霓虹/荧光绿多风格皮肤与纯炫技噱头、“数据来源上屏”做法（与规矩 16 冲突）、商业展示页与会员系统。
 

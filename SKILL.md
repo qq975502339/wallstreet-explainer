@@ -226,6 +226,7 @@ node scripts/render.mjs --dir <片子目录> --video --h 720
 | `cover.mjs` | 封面三件套批量生成器：同一主图与标题一键导出 A 大字压底 / B 满图描边 / C 撞色斜切分屏 × 抖音(1080×1440) / 视频号(1080×1260) / 横版(1920×1080)，自动避人脸 |
 | `host_polish.py` | 真人口播原片一键精修（整合 `host_grade.py` 人脸锚定调光+边缘保真轻磨皮 + `host_audio.py` 底噪自测降噪修音至 -14 LUFS + 无版权钢琴铺底合成），支持 `--preview` 对比图与时长防漂移校验 |
 | `fonts.py` | 免费商用字体库管理器（目录见 `kit/fonts/library.json`）：`list` 查字、`install wallstreet` 一键下载核心四字并自动写通 `local.json` `fonts_dir`、`preview` 出样张挑字、`use` 切换字体包 |
+| `render_theme_gallery.mjs` | 实渲 8 套原创骨架皮肤（`kit/themes.json` S01–S08）在真实组件与字幕下的换装样张到 `kit/gallery/themes/`；片内调用 `KIT.theme('S03', overrides?)`（`kit/theme.js` + `theme.css`）可一键全片换肤 |
 | `strip.py` | 连续帧拼图：一个动作 8 张，查静帧看不出来的穿帮；也用来拆参考片的动作 |
 | `audit.py` | 成片像素质检：视频抽帧 vs 同时刻静帧逐块比差，抓"静帧正常视频坏"；flagged 必须 0 或每条能解释，并排图 out/audit/flagged.jpg |
 | `sheet.py` | `--stills` 渲出来的单帧拼成联系表：`python sheet.py <单帧目录> <输出.jpg> <列数> <每格宽> t1,t2,…`；和参考片并排对照用 |

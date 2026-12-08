@@ -327,10 +327,30 @@ def build_html() -> str:
             'params': m.get('params', ''),
         })
 
+    themes_p = ROOT / 'kit' / 'themes.json'
+    themes_data = json.loads(themes_p.read_text(encoding='utf-8'))['themes'] if themes_p.is_file() else {}
+    theme_items = [
+        {
+            'id': k,
+            'name': v['name'],
+            'tagline': v.get('tagline', ''),
+            'fit': ' · '.join(v.get('fit', [])),
+            'mode': v.get('mode', 'dark'),
+            'tex': v.get('tex', 'grid'),
+            'cap': v.get('cap', 'bar'),
+            'shape': v.get('shape', 'bar'),
+            'fontPack': v.get('fontPack', 'wallstreet'),
+            'avoid': v.get('avoid', ''),
+            'img': f'themes/{k}.jpg' if (ROOT / 'kit' / 'gallery' / 'themes' / f'{k}.jpg').is_file() else '',
+        }
+        for k, v in themes_data.items()
+    ]
+
     payload = {
         'horiz': horiz_items,
         'vpro': vpro_items,
         'fx': FX_EFFECTS,
+        'themes': theme_items,
         'props': [
             {
                 'id': x['id'],
@@ -471,6 +491,7 @@ main {{ padding: 22px 0; }}
       <button class="tab" data-tab="vpro">03 竖屏场景（{len(vpro_items)}）</button>
       <button class="tab" data-tab="props">04 道具画风（{len(props)}）</button>
       <button class="tab" data-tab="fx">05 画面效果 fx（{len(FX_EFFECTS)}）</button>
+      <button class="tab" data-tab="themes">06 皮肤骨架库（{len(theme_items)}）</button>
     </nav>
   </div>
 </header>
@@ -573,6 +594,13 @@ main {{ padding: 22px 0; }}
     </div>
     <div class="grid" id="fx-grid"></div>
   </section>
+
+  <section id="tab-themes" class="panel">
+    <div class="banner-tip">
+      <span><b>8 套原创骨架皮肤（S01–S08）</b>：全库 309 个组件共享同一套换肤引擎，在 <code>film.js</code> 开头写一句 <code>KIT.theme('S03')</code> 即可整片换装，支持传第二参数做混搭微调。</span>
+    </div>
+    <div class="grid" id="themes-grid"></div>
+  </section>
 </main>
 
 <div class="cartbar">
@@ -599,6 +627,7 @@ const state = {{
   topic: '',
   assets: '',
   propStyle: '',
+  theme: '',
   picked: [],
   pickedFx: [],
   fxOff: {{}},
@@ -630,6 +659,10 @@ function buildPrompt() {{
     `- 选题：${{state.topic.trim() || '（待补充：请先给我 3 个备选切入角度）'}}`
   ];
   if (state.assets.trim()) lines.push(`- 已有素材/口播：${{state.assets.trim()}}`);
+  if (state.theme) {{
+    const th = DATA.themes.find(x => x.id === state.theme);
+    lines.push(`- 整片皮肤骨架锁定：KIT.theme('${{state.theme}}')（${{th ? th.name : state.theme}}）`);
+  }}
   if (state.propStyle) {{
     const ps = DATA.props.find(x => x.id === state.propStyle);
     lines.push(`- 本期道具画风锁定：${{ps ? ps.zh + ' (' + ps.id + ')' : state.propStyle}}`);
@@ -655,6 +688,10 @@ function updateUI() {{
   document.getElementById('prompt-preview').textContent = buildPrompt();
   const box = document.getElementById('cart-tags');
   const tags = [];
+  if (state.theme) {{
+    const th = DATA.themes.find(x => x.id === state.theme);
+    tags.push(`<span class="ctag" onclick="toggleTheme('${{state.theme}}')">皮肤: ${{state.theme}} ${{th ? th.name : ''}} ×</span>`);
+  }}
   if (state.propStyle) {{
     const ps = DATA.props.find(x => x.id === state.propStyle);
     tags.push(`<span class="ctag" onclick="toggleProp('${{state.propStyle}}')">画风: ${{ps ? ps.zh : state.propStyle}} ×</span>`);
@@ -677,6 +714,11 @@ function togglePick(id) {{
 function toggleProp(id) {{
   state.propStyle = state.propStyle === id ? '' : id;
   renderProps(); updateUI();
+}}
+
+function toggleTheme(id) {{
+  state.theme = state.theme === id ? '' : id;
+  renderThemes(); updateUI();
 }}
 
 function toggleFx(id) {{
@@ -819,6 +861,27 @@ function renderFx() {{
   }}).join('');
 }}
 
+function renderThemes() {{
+  document.getElementById('themes-grid').innerHTML = (DATA.themes || []).map(x => {{
+    const on = state.theme === x.id;
+    return `<article class="card ${{on ? 'picked' : ''}}">
+      ${{x.img ? `<div class="thumb" onclick="openImg('${{x.img}}')">
+        <img src="${{x.img}}" alt="${{x.name}}" loading="lazy">
+        <span class="badge">${{x.mode === 'light' ? '浅色皮肤' : '深色皮肤'}}</span>
+      </div>` : ''}}
+      <div class="body">
+        <div class="head"><span class="title">${{x.name}}</span><span class="code">${{x.id}}</span></div>
+        <div class="use">${{x.tagline}}</div>
+        <div class="params">适用：${{x.fit}}<br>纹理: ${{x.tex}} · 字幕: ${{x.cap}} · 强调: ${{x.shape}} · 字体包: ${{x.fontPack}}</div>
+        ${{x.avoid ? `<div class="avoid"><b>别用在：</b>${{x.avoid}}</div>` : ''}}
+        <div class="actions">
+          <button class="btn ${{on ? 'primary' : ''}}" onclick="toggleTheme('${{x.id}}')">${{on ? '已设为本期皮肤 ✓' : '设为本期整片皮肤'}}</button>
+        </div>
+      </div>
+    </article>`;
+  }}).join('');
+}}
+
 // 初始化分组按钮
 function initGroups(elId, items, key, renderFn) {{
   const groups = ['全部', ...new Set(items.map(x => x.group))];
@@ -855,16 +918,16 @@ document.getElementById('props-filter').addEventListener('click', e => {{
 }});
 document.getElementById('btn-copy-top').addEventListener('click', copyPrompt);
 document.getElementById('btn-copy-cart').addEventListener('click', copyPrompt);
-document.getElementById('btn-clear-cart').addEventListener('click', () => {{ state.picked = []; state.pickedFx = []; state.propStyle = ''; renderHoriz(); renderVpro(); renderProps(); renderFx(); updateUI(); }});
+document.getElementById('btn-clear-cart').addEventListener('click', () => {{ state.picked = []; state.pickedFx = []; state.propStyle = ''; state.theme = ''; renderHoriz(); renderVpro(); renderProps(); renderFx(); renderThemes(); updateUI(); }});
 document.getElementById('btn-reset').addEventListener('click', () => {{
-  state.topic = ''; state.assets = ''; state.picked = []; state.pickedFx = []; state.propStyle = '';
+  state.topic = ''; state.assets = ''; state.picked = []; state.pickedFx = []; state.propStyle = ''; state.theme = '';
   document.getElementById('f-topic').value = ''; document.getElementById('f-assets').value = '';
-  renderHoriz(); renderVpro(); renderProps(); renderFx(); updateUI();
+  renderHoriz(); renderVpro(); renderProps(); renderFx(); renderThemes(); updateUI();
 }});
 
 initGroups('horiz-groups', DATA.horiz, 'horizGroup', renderHoriz);
 initGroups('vpro-groups', DATA.vpro, 'vproGroup', renderVpro);
-renderHoriz(); renderVpro(); renderProps(); renderFx(); updateUI();
+renderHoriz(); renderVpro(); renderProps(); renderFx(); renderThemes(); updateUI();
 </script>
 </body>
 </html>
