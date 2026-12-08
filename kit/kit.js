@@ -429,7 +429,7 @@ async function use(F){
  let VOCAB;
  async function vocab(){
   if(VOCAB!==undefined)return VOCAB;
-  const urls=[...document.scripts].map(s=>s.src).filter(s=>/\/(stage25d|film_base|moves|kit|scenes|scenes_plus|host|vert|vpro|ext_core|ext_data|ext_evidence|ext_logic|ext_editorial|ext_tech|ext_pro)\.js(\?.*)?$/.test(s));
+  const urls=[...document.scripts].map(s=>s.src).filter(s=>/\/(stage25d|film_base|moves|kit|scenes|scenes_plus|host|vert|vpro|ext_core|ext_data|ext_evidence|ext_logic|ext_editorial|ext_tech|ext_pro|ext_kits|theme|skeleton)\.js(\?.*)?$/.test(s));
   try{const set=new Set();for(const u of urls){const t=await (await fetch(u)).text();for(const m of t.matchAll(/[A-Za-z_$][\w$]*/g))set.add(m[0]);}VOCAB=urls.length>=2&&set.size>500?set:null;}
   catch{VOCAB=null;}   // 双击直接打开（file://）读不到源码：这一项不查
   return VOCAB;
@@ -526,6 +526,9 @@ async function use(F){
    if(d>6.5&&beats<1)warn(`${tag}有 ${d.toFixed(1)} 秒，中间没有新的落点（steps）：观众会走神，拆成两镜，或者加一两个 step`);
    if(i>=2&&out[i-1].scene===s.scene&&out[i-2].scene===s.scene)warn(`第 ${i-1}–${i+1} 镜连着三个 ${s.scene}：同一种画面连着出现，观众会腻；能合成一个场景的多个 steps 就合`);
    if(i>=1&&s.enter!=='cut'&&s.enter===out[i-1].enter)warn(`第 ${i}、${i+1} 镜连着用 enter:'${s.enter}'：同一种接法连用，观众会看出套路`);
+   const sk=window.KIT_SKELETON?.current?.();
+   if(sk?.components?.forbidden?.includes(s.scene))warn(`${tag}使用了骨架 ${sk.id}（${sk.name}）禁区组件「${s.scene}」：容易破坏本套风格调性，建议换用招牌/白名单组件（${(sk.components.signature??[]).slice(0,4).join(' / ')}）`);
+   if(sk?.components?.allowedFx&&s.raw?.fx){const fk=typeof s.raw.fx==='string'?s.raw.fx:s.raw.fx.kind;if(fk&&!sk.components.allowedFx.includes(fk))warn(`${tag}的 fx:'${fk}' 不在骨架 ${sk.id} 允许的画面效果范围内`);}
    if(s.enter.startsWith('push')&&s.scene!=='person')warn(`${tag}用了 push（横推）：横推是"换一个并列的主角来说"（人换人最典型，两镜都是 person 最稳；公司换公司、并列的两件事也算）。这一镜是换主角吗？是就留着，不是就改 cut 或 blur`);
    const ph=[...scanImgs(s.p)].filter(x=>x.includes('assets/kit/ph/'));if(ph.length)warn(`${tag}还在用 ${ph.length} 个占位素材（assets/kit/ph/）：成片之前换成真素材`);
    // 屏上大字不复读字幕机检（排除原文/引语证据镜，避免把底部字幕原封不动抄到大字里）

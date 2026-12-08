@@ -227,6 +227,7 @@ node scripts/render.mjs --dir <片子目录> --video --h 720
 | `host_polish.py` | 真人口播原片一键精修（整合 `host_grade.py` 人脸锚定调光+边缘保真轻磨皮 + `host_audio.py` 底噪自测降噪修音至 -14 LUFS + 无版权钢琴铺底合成），支持 `--preview` 对比图与时长防漂移校验 |
 | `fonts.py` | 免费商用字体库管理器（目录见 `kit/fonts/library.json`）：`list` 查字、`install wallstreet` 一键下载核心四字并自动写通 `local.json` `fonts_dir`、`preview` 出样张挑字、`use` 切换字体包 |
 | `render_theme_gallery.mjs` | 实渲 8 套原创骨架皮肤（`kit/themes.json` S01–S08）在真实组件与字幕下的换装样张到 `kit/gallery/themes/`；片内调用 `KIT.theme('S03', overrides?)`（`kit/theme.js` + `theme.css`）可一键全片换肤 |
+| `teardown_skeleton.py` | 大 V 对标视频逆推骨架参数库：`analyze <1-3条视频或URL> --id K05 --name "..." [--vision] [--merge]` 抽 1fps 联系表并量化画幅/切镜密度/气口/人脸占比/主色板写入 `kit/skeletons.json`（默认 `candidate` 候选区）；真片过 QC 后 `promote <ID>` 晋升正式库并同步 `kit/skeleton.js` 与 `atlas.html` |
 | `strip.py` | 连续帧拼图：一个动作 8 张，查静帧看不出来的穿帮；也用来拆参考片的动作 |
 | `audit.py` | 成片像素质检：视频抽帧 vs 同时刻静帧逐块比差，抓"静帧正常视频坏"；flagged 必须 0 或每条能解释，并排图 out/audit/flagged.jpg |
 | `sheet.py` | `--stills` 渲出来的单帧拼成联系表：`python sheet.py <单帧目录> <输出.jpg> <列数> <每格宽> t1,t2,…`；和参考片并排对照用 |

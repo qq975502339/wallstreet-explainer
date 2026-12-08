@@ -1,0 +1,236 @@
+{
+  "meta": {
+    "version": "1.0",
+    "note": "wallstreet-explainer 正式导演宪法骨架参数库。铁律：只收录经真实成片拆解与本仓实测验证的骨架（status=production）；由 scripts/teardown_skeleton.py 从新大 V 视频逆推出的条目默认进入 status=candidate（候选区），待真片渲染与 1fps 联系表 QC 通过后跑 promote 正式入库。"
+  },
+  "skeletons": {
+    "K01": {
+      "id": "K01",
+      "name": "华尔街财经深度风",
+      "status": "production",
+      "benchmark": "本仓原生实测（《打仗黄金反而跌》《AI烧钱》等真实成片）",
+      "tagline": "极简石墨双层暗格 + 暖金大数字 + 真实新闻荧光笔 + 主持人墙上挂证/换世界",
+      "aspect": "horizontal",
+      "camera": "both",
+      "topics": ["财经", "宏观", "美股财报", "科技", "商业"],
+      "durationRange": "1.5–10 分钟",
+      "previewImg": "number.jpg",
+      "look": {
+        "theme": "S01",
+        "themeOverrides": {},
+        "fontPack": "wallstreet",
+        "coverLayout": "A"
+      },
+      "locked": [
+        "16:9 满屏电影感舞台（默认石墨 G2 暗格 + 暖金数字；算总账/亏钱高潮限用 1 段 wine 暗酒红）",
+        "0.5 秒内开口直给反差，实拍/新闻原文/当事人真素材占比 ≥ 40%，单段实拍不循环",
+        "画面大字绝不逐字复读底部字幕；所有数字入 facts.md 账本，来源不上屏压杂画面",
+        "有主持人时：一大段讲道理（4–8s）与一大段证据交替，换机位只在段落门上、每形态至少停 3 秒"
+      ],
+      "swappable": [
+        "频道署名与片尾落款",
+        "本期道具插画画风（kit/prop_styles.json 20 选 1）",
+        "人物主角登场镜头的公司品牌色染底",
+        "具体图表数据、实拍证据与配乐"
+      ],
+      "rhythm": {
+        "cutEverySec": [3.5, 6.5],
+        "brollMaxSec": 4.0,
+        "hostFullRatio": [0.30, 0.55],
+        "bubbleRatio": [0.15, 0.30],
+        "breathCutSec": 0.16,
+        "subMaxChars": 16,
+        "targetLufs": -14
+      },
+      "components": {
+        "signature": ["number", "line", "article", "chain", "network", "host", "moneyflow", "redact"],
+        "allowedGroups": [
+          "数和钱",
+          "关系和结构",
+          "证据与人物",
+          "片头与转场",
+          "扩展 · 财经数据与市场",
+          "扩展 · 证据与网页设备",
+          "扩展 · 商业逻辑与时间",
+          "扩展 · 编辑部大字与口播",
+          "扩展 · AI与科技专题",
+          "扩展 · 高定创意图解"
+        ],
+        "forbidden": ["vband", "vchest", "vheadside", "vbandstat", "danmaku"],
+        "allowedFx": ["focus-pull", "spotlight", "bw", "glass", "frame", "sweep"]
+      },
+      "structure": {
+        "opening": "0.5 秒内开口抛核心反差问题，前 4 秒只给 1 个强视觉落点，不做杂乱推拉",
+        "hooks": ["0–5s 反差钩子", "40% 隐藏变量揭晓/反转", "80% 边界条件与反方检验"],
+        "ending": "回扣开头问题完成认知升级，不平铺复述前文"
+      }
+    },
+    "K02": {
+      "id": "K02",
+      "name": "财经竖屏口播风（小Lin式）",
+      "status": "production",
+      "benchmark": "逐帧拆解自 3 条真实爆款竖屏成片（kit/VERTICAL.md + vpro + Talk2）",
+      "tagline": "上 84% 画布 + 底部 300px 安全黑边；全屏口播与素材带圆头像交替，胸口压卡片、进度牌贯穿",
+      "aspect": "vertical",
+      "camera": "on",
+      "topics": ["财经", "商业", "科技", "知识"],
+      "durationRange": "1–8 分钟",
+      "previewImg": "ext_v/vband.jpg",
+      "look": {
+        "theme": "S01",
+        "themeOverrides": { "cap": "stroke" },
+        "fontPack": "xiaolin-talk",
+        "coverLayout": "A"
+      },
+      "locked": [
+        "9:16 画布上 84%（1080×1620）为内容区，底部 300px 严守平台标题/按钮安全黑边",
+        "字幕单行不超过 13–14 字，死锁胸口以下 71% 高度，切换版式绝不上下乱跳",
+        "全屏口播与「中央素材带 1080×842 + 右上大圆头像」交替；卡片压在胸口绝不压脸",
+        "贯穿进度牌在话题切换时亮金提示，每 4–6 秒换一次版式状态"
+      ],
+      "swappable": [
+        "频道底标署名",
+        "主强调色（可用 pick_accent.py 从主播画面自动吸取）",
+        "素材带实拍画面、头侧对比人物与进度牌文案",
+        "背景配乐情绪"
+      ],
+      "rhythm": {
+        "cutEverySec": [4.0, 6.0],
+        "brollMaxSec": 4.0,
+        "hostFullRatio": [0.30, 0.45],
+        "bubbleRatio": [0.40, 0.55],
+        "breathCutSec": 0.15,
+        "subMaxChars": 13,
+        "targetLufs": -14
+      },
+      "components": {
+        "signature": ["vband", "vchest", "vheadside", "vbandstat", "vp-words", "vp-paper", "vp-number", "vp-chain"],
+        "allowedGroups": [
+          "精装 · 故事与口播",
+          "精装 · 图形镜头",
+          "补充 · 画面与手机",
+          "补充 · 表格与算账",
+          "补充 · 互动与口播",
+          "扩展 · 封面与栏目套组",
+          "扩展 · 财经数据与市场",
+          "扩展 · 商业逻辑与时间",
+          "扩展 · 证据与网页设备",
+          "扩展 · 编辑部大字与口播"
+        ],
+        "forbidden": ["wideside", "widecard", "widebanner", "wideframe", "widedata", "codediff", "heatmap"],
+        "allowedFx": ["spotlight", "glass", "frame", "sweep"]
+      },
+      "structure": {
+        "opening": "0.5 秒内开口抛反差，全屏口播直接切入核心疑问，3 秒内出首个信息落点",
+        "hooks": ["0–5s 强反差钩子", "40% 翻背面账本反转", "80% 可带走结论"],
+        "ending": "切回全屏口播回扣开头，底边亮频道角标收束"
+      }
+    },
+    "K03": {
+      "id": "K03",
+      "name": "横屏深度栏目长片风（子祺式）",
+      "status": "production",
+      "benchmark": "逐帧拆解自 2 条 8–14 分钟横屏深度成片（《经济权力》《卡脖子四张王牌》）",
+      "tagline": "顶部常驻亮金章节导航条 + 底部金字频道条；人让位右素材窗、名片卡、暗红画框与 10 格量化面板",
+      "aspect": "horizontal",
+      "camera": "on",
+      "topics": ["宏观", "财经", "历史", "商业", "科技", "新闻"],
+      "durationRange": "8–15 分钟",
+      "previewImg": "ext/wideside.jpg",
+      "look": {
+        "theme": "S08",
+        "themeOverrides": { "cap": "stroke" },
+        "fontPack": "ziqi-wide",
+        "coverLayout": "A"
+      },
+      "locked": [
+        "顶部常驻 4–6 章对仗标题导航条（讲到哪章亮金），底部常驻黑色金字频道栏，长片防迷路",
+        "每 9–12 秒切换一次大版式骨架；素材窗内 B-roll 约 2 秒一硬切（单镜不超 4 秒、极慢推镜）",
+        "真人大画面 30%–40% + 名片卡/圆头像 15%–20% + 全屏资料与量化数据 40%–55%",
+        "讲故事与历史类比段切暗红绒布双金线画框，讲占比数据切 10 格图标量化面板"
+      ],
+      "swappable": [
+        "频道金字署名与主讲人名片姓名/头衔",
+        "4–6 个对仗大章标题",
+        "右侧素材窗与画框实拍资料",
+        "分章情绪配乐"
+      ],
+      "rhythm": {
+        "cutEverySec": [9.0, 12.0],
+        "brollMaxSec": 4.0,
+        "hostFullRatio": [0.30, 0.40],
+        "bubbleRatio": [0.15, 0.20],
+        "breathCutSec": 0.20,
+        "subMaxChars": 16,
+        "targetLufs": -14
+      },
+      "components": {
+        "signature": ["wideside", "widecard", "widebanner", "wideframe", "widedata"],
+        "allowedGroups": [
+          "扩展 · 封面与栏目套组",
+          "数和钱",
+          "关系和结构",
+          "证据与人物",
+          "扩展 · 财经数据与市场",
+          "扩展 · 商业逻辑与时间",
+          "扩展 · 证据与网页设备"
+        ],
+        "forbidden": ["vband", "vchest", "vheadside", "vbandstat", "danmaku", "commentpop"],
+        "allowedFx": ["focus-pull", "bw", "frame"]
+      },
+      "structure": {
+        "opening": "直接抛核心问题并拆解一个大众混淆的概念（如 A ≠ B），前 20 秒立住全片认知锚点",
+        "hooks": ["0–20s 概念纠偏破题", "40% 深层博弈反转", "80% 格局推演与边界提醒"],
+        "ending": "回归主讲人名片卡/全景做全局收束，顶部导航亮到「结语」"
+      }
+    },
+    "K04": {
+      "id": "K04",
+      "name": "大头贴商业故事短剧风",
+      "status": "production",
+      "benchmark": "本仓内置故事短剧引擎（vendor/bighead-collage + references/story-mode.md）",
+      "tagline": "抠头贴纸小人情景剧 + 漫画气泡对白 + 剪报贴纸场景，专演创业史、人物往事与商业名场面",
+      "aspect": "horizontal",
+      "camera": "off",
+      "topics": ["故事", "历史", "商业", "品牌", "人物"],
+      "durationRange": "0.5–3 分钟（可独立成片或作为 15–45s 故事段插回主片）",
+      "previewImg": "person.jpg",
+      "look": {
+        "theme": "S03",
+        "themeOverrides": {},
+        "fontPack": "business-fast",
+        "coverLayout": "C"
+      },
+      "locked": [
+        "走 vendor/bighead-collage 独立横屏拼贴故事管线渲染，不和严肃财报暗格硬混同一镜头",
+        "同一人物全段固定头像与贴纸身体比例，气泡对白短句易读",
+        "人物经历与时间线必须基于可查公开资料，不凭空编造未发生对话"
+      ],
+      "swappable": [
+        "出场人物抠头与角色设定",
+        "场景背景贴纸与道具画风",
+        "轻快/戏谑/悬疑情绪配乐与卡通音效"
+      ],
+      "rhythm": {
+        "cutEverySec": [2.5, 4.5],
+        "brollMaxSec": 4.0,
+        "hostFullRatio": [0.0, 0.0],
+        "bubbleRatio": [0.0, 0.0],
+        "breathCutSec": 0.14,
+        "subMaxChars": 16,
+        "targetLufs": -14
+      },
+      "components": {
+        "signature": ["person", "timeline", "quote", "comic"],
+        "allowedGroups": ["证据与人物", "片头与转场", "扩展 · 编辑部大字与口播"],
+        "forbidden": ["codediff", "terminal", "heatmap", "widedata"],
+        "allowedFx": ["bw", "frame"]
+      },
+      "structure": {
+        "opening": "用一个极具画面感的真实历史瞬间或人物冲突开场",
+        "hooks": ["0–5s 冲突瞬间", "中段反转/意外转折", "结尾点回商业教训"],
+        "ending": "落回现实数据或无缝切回主片解释机制"
+      }
+    }
+  }
+}

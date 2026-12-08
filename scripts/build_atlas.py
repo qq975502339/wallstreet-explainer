@@ -346,7 +346,12 @@ def build_html() -> str:
         for k, v in themes_data.items()
     ]
 
+    sk_p = ROOT / 'kit' / 'skeletons.json'
+    sk_data = json.loads(sk_p.read_text(encoding='utf-8'))['skeletons'] if sk_p.is_file() else {}
+    skeleton_items = list(sk_data.values())
+
     payload = {
+        'skeletons': skeleton_items,
         'horiz': horiz_items,
         'vpro': vpro_items,
         'fx': FX_EFFECTS,
@@ -486,7 +491,8 @@ main {{ padding: 22px 0; }}
       <span>离线单文件</span>
     </div>
     <nav class="tabs">
-      <button class="tab active" data-tab="brief">01 快速开工单</button>
+      <button class="tab active" data-tab="skeletons">00 骨架参数库（{len(skeleton_items)}）</button>
+      <button class="tab" data-tab="brief">01 快速开工单</button>
       <button class="tab" data-tab="horiz">02 横屏场景（{len(horiz_items)}）</button>
       <button class="tab" data-tab="vpro">03 竖屏场景（{len(vpro_items)}）</button>
       <button class="tab" data-tab="props">04 道具画风（{len(props)}）</button>
@@ -497,7 +503,14 @@ main {{ padding: 22px 0; }}
 </header>
 
 <main class="wrap">
-  <section id="tab-brief" class="panel active">
+  <section id="tab-skeletons" class="panel active">
+    <div class="banner-tip">
+      <span><b>骨架导演宪法库</b>（来自 <code>kit/skeletons.json</code>）：每套骨架锁死画幅、切镜节奏、配色底纹与允许/禁区组件白名单。新大 V 视频用 <code>python scripts/teardown_skeleton.py analyze 视频 --id K05 --name "名称" --merge</code> 自动逆推进入候选区，真片过关后 <code>promote</code> 晋升正式库。</span>
+    </div>
+    <div class="grid" id="skeletons-grid"></div>
+  </section>
+
+  <section id="tab-brief" class="panel">
     <div class="form-grid">
       <div class="box">
         <h3>第一步：定基本规格</h3>
@@ -517,7 +530,19 @@ main {{ padding: 22px 0; }}
           </div>
         </div>
         <div class="field">
-          <label>3. 目标时长档位</label>
+          <label>3. 题材赛道（三问自动推荐骨架）</label>
+          <div class="choice-row" data-key="topicCat">
+            <button class="choice active" data-val="财经">财经</button>
+            <button class="choice" data-val="商业">商业</button>
+            <button class="choice" data-val="科技">科技</button>
+            <button class="choice" data-val="宏观">宏观</button>
+            <button class="choice" data-val="历史">历史</button>
+            <button class="choice" data-val="故事">故事</button>
+          </div>
+        </div>
+        <div id="sk-rec-box" class="banner-tip" style="margin:6px 0 12px;padding:10px 12px;"></div>
+        <div class="field">
+          <label>4. 目标时长档位</label>
           <div class="choice-row" data-key="length">
             <button class="choice active" data-val="30–90 秒快节奏短片">30–90 秒短片</button>
             <button class="choice" data-val="1.5–3 分钟标准深度短片">1.5–3 分钟标准片</button>
@@ -557,6 +582,7 @@ main {{ padding: 22px 0; }}
   </section>
 
   <section id="tab-horiz" class="panel">
+    <div id="horiz-sk-bar" class="banner-tip" style="display:none"></div>
     <div class="toolbar">
       <div class="pills" id="horiz-groups"></div>
       <input class="search" id="horiz-q" placeholder="搜索场景名、用途、避坑点...">
@@ -565,6 +591,7 @@ main {{ padding: 22px 0; }}
   </section>
 
   <section id="tab-vpro" class="panel">
+    <div id="vpro-sk-bar" class="banner-tip" style="display:none"></div>
     <div class="banner-tip">
       <span>竖屏 9:16 共收录 <b>{len(vpro_items)} 个场景</b>（20 个精装 vp- + 14 个 v- 补充 + 79 个自适应华尔街扩展组件），全部带实渲预览图。</span>
       <button class="btn" style="flex:0 0 auto" onclick="openImg('../../examples/vpro-gallery/gallery12.jpg')">查看 12 组件合集样张</button>
@@ -623,11 +650,14 @@ const DATA = {data_json};
 const state = {{
   aspect: '横屏 16:9（B站 / YouTube）',
   mode: '无人动效包装（配音 + 新闻实拍 + 当事人抠像）',
+  topicCat: '财经',
   length: '30–90 秒快节奏短片',
   topic: '',
   assets: '',
   propStyle: '',
   theme: '',
+  skeleton: '',
+  skFilter: '',
   picked: [],
   pickedFx: [],
   fxOff: {{}},
@@ -659,6 +689,14 @@ function buildPrompt() {{
     `- 选题：${{state.topic.trim() || '（待补充：请先给我 3 个备选切入角度）'}}`
   ];
   if (state.assets.trim()) lines.push(`- 已有素材/口播：${{state.assets.trim()}}`);
+  if (state.skeleton) {{
+    const sk = (DATA.skeletons || []).find(x => x.id === state.skeleton);
+    if (sk) {{
+      lines.push(`- 导演宪法骨架锁定：KIT.skeleton('${{sk.id}}')（${{sk.name}} · 绑定皮肤 ${{sk.look?.theme || 'S01'}} · 字体包 ${{sk.look?.fontPack || 'wallstreet'}}）`);
+      if ((sk.locked || []).length) lines.push(`- 锁死不换红线：${{sk.locked.join('；')}}`);
+      if ((sk.components?.forbidden || []).length) lines.push(`- 严禁混入组件：${{sk.components.forbidden.join('、')}}`);
+    }}
+  }}
   if (state.theme) {{
     const th = DATA.themes.find(x => x.id === state.theme);
     lines.push(`- 整片皮肤骨架锁定：KIT.theme('${{state.theme}}')（${{th ? th.name : state.theme}}）`);
@@ -685,9 +723,14 @@ function buildPrompt() {{
 }}
 
 function updateUI() {{
+  renderRecBox();
   document.getElementById('prompt-preview').textContent = buildPrompt();
   const box = document.getElementById('cart-tags');
   const tags = [];
+  if (state.skeleton) {{
+    const sk = (DATA.skeletons || []).find(x => x.id === state.skeleton);
+    tags.push(`<span class="ctag" onclick="toggleSkeleton('${{state.skeleton}}')">骨架: ${{state.skeleton}} ${{sk ? sk.name : ''}} ×</span>`);
+  }}
   if (state.theme) {{
     const th = DATA.themes.find(x => x.id === state.theme);
     tags.push(`<span class="ctag" onclick="toggleTheme('${{state.theme}}')">皮肤: ${{state.theme}} ${{th ? th.name : ''}} ×</span>`);
@@ -719,6 +762,86 @@ function toggleProp(id) {{
 function toggleTheme(id) {{
   state.theme = state.theme === id ? '' : id;
   renderThemes(); updateUI();
+}}
+
+function switchTab(tabId) {{
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.tab === tabId));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tabId));
+}}
+
+function toggleSkeleton(id) {{
+  state.skeleton = state.skeleton === id ? '' : id;
+  renderSkeletons(); updateUI();
+  if (state.skeleton) toast('已锁定骨架 ' + state.skeleton + '，开工单已自动填入红线与白名单');
+}}
+
+function viewSkeletonComponents(id) {{
+  const sk = (DATA.skeletons || []).find(x => x.id === id);
+  if (!sk) return;
+  state.skFilter = id;
+  const target = sk.aspect === 'vertical' ? 'vpro' : 'horiz';
+  switchTab(target);
+  renderHoriz(); renderVpro();
+}}
+
+function clearSkFilter() {{
+  state.skFilter = '';
+  renderHoriz(); renderVpro();
+}}
+
+function recommendSkeleton() {{
+  const prod = (DATA.skeletons || []).filter(s => s.status !== 'candidate');
+  if (!prod.length) return null;
+  const wantVert = state.aspect.includes('竖屏');
+  const wantCam = !state.mode.includes('无人');
+  const scored = prod.map(s => {{
+    let sc = 0;
+    if ((wantVert && s.aspect === 'vertical') || (!wantVert && s.aspect === 'horizontal')) sc += 5;
+    if (s.camera === 'both' || (wantCam && s.camera === 'on') || (!wantCam && s.camera === 'off')) sc += 4;
+    if ((s.topics || []).includes(state.topicCat)) sc += 3;
+    if (state.length.includes('5–10') && s.id === 'K03') sc += 2;
+    return {{ sk: s, sc }};
+  }}).sort((a, b) => b.sc - a.sc);
+  return scored[0]?.sk || prod[0];
+}}
+
+function renderRecBox() {{
+  const box = document.getElementById('sk-rec-box');
+  if (!box) return;
+  const rec = recommendSkeleton();
+  if (!rec) {{ box.innerHTML = '<span>暂无正式骨架</span>'; return; }}
+  const locked = state.skeleton === rec.id;
+  box.innerHTML = `<span><b>三问智能推荐：</b><code>${{rec.id}}</code> ${{rec.name}}（${{rec.rhythm?.cutEverySec?.join('–') || '4–6'}}s 节奏 · 皮肤 ${{rec.look?.theme || 'S01'}}）</span>
+    <div style="display:flex;gap:6px;flex:0 0 auto">
+      <button class="btn ${{locked ? 'primary' : ''}}" style="padding:5px 10px" onclick="toggleSkeleton('${{rec.id}}')">${{locked ? '已锁定 ✓' : '一键采用'}}</button>
+      <button class="btn" style="padding:5px 10px" onclick="viewSkeletonComponents('${{rec.id}}')">看白名单组件</button>
+    </div>`;
+}}
+
+function renderSkeletons() {{
+  document.getElementById('skeletons-grid').innerHTML = (DATA.skeletons || []).map(s => {{
+    const on = state.skeleton === s.id;
+    const isCand = s.status === 'candidate';
+    const r = s.rhythm || {{}};
+    const sig = (s.components?.signature || []).join(' · ');
+    return `<article class="card ${{on ? 'picked' : ''}}">
+      ${{s.previewImg ? `<div class="thumb" onclick="openImg('${{s.previewImg}}')">
+        <img src="${{s.previewImg}}" alt="${{s.name}}" loading="lazy">
+        <span class="badge">${{isCand ? '候选待验 · ' : '正式宪法 · '}}${{s.aspect === 'vertical' ? '竖屏' : '横屏'}} · ${{s.camera === 'on' ? '出镜' : (s.camera === 'off' ? '不出镜' : '出镜/不出镜')}}</span>
+      </div>` : ''}}
+      <div class="body">
+        <div class="head"><span class="title">${{s.name}}</span><span class="code">${{s.id}}</span></div>
+        <div class="use">${{s.tagline}}</div>
+        <div class="params">节奏：${{(r.cutEverySec || []).join('–')}}s 换镜 · 气口 ${{r.breathCutSec || 0.16}}s · 皮肤 ${{s.look?.theme || 'S01'}} · 招牌：${{sig}}</div>
+        <div class="avoid"><b>锁死不换：</b>${{(s.locked || []).slice(0, 2).join('；')}}</div>
+        <div class="use" style="font-size:12px"><b>可以换：</b>${{(s.swappable || []).join(' / ')}}</div>
+        <div class="actions">
+          <button class="btn ${{on ? 'primary' : ''}}" onclick="toggleSkeleton('${{s.id}}')">${{on ? '已锁定此骨架 ✓' : '就用它，写进开工单'}}</button>
+          <button class="btn" onclick="viewSkeletonComponents('${{s.id}}')">看它能用的组件</button>
+        </div>
+      </div>
+    </article>`;
+  }}).join('');
 }}
 
 function toggleFx(id) {{
@@ -754,9 +877,26 @@ function fallbackCopy(text) {{
   toast('已复制开工指令！直接粘给 AI 即可');
 }}
 
+function skAllows(sk, item) {{
+  if (!sk) return true;
+  const forb = sk.components?.forbidden || [];
+  if (forb.includes(item.id)) return false;
+  const sig = sk.components?.signature || [];
+  if (sig.includes(item.id)) return true;
+  const groups = sk.components?.allowedGroups || [];
+  return !groups.length || groups.includes(item.group);
+}}
+
 function renderHoriz() {{
+  const sk = state.skFilter ? (DATA.skeletons || []).find(s => s.id === state.skFilter) : null;
+  const bar = document.getElementById('horiz-sk-bar');
+  if (sk) {{
+    bar.style.display = 'flex';
+    bar.innerHTML = `<span>当前按骨架 <b>${{sk.id}} · ${{sk.name}}</b> 白名单过滤（已自动隐藏禁区组件）</span><button class="btn" style="flex:0 0 auto" onclick="clearSkFilter()">显示全部横屏组件</button>`;
+  }} else bar.style.display = 'none';
   const q = document.getElementById('horiz-q').value.trim().toLowerCase();
   const list = DATA.horiz.filter(x =>
+    skAllows(sk, x) &&
     (state.horizGroup === '全部' || x.group === state.horizGroup) &&
     (!q || (x.id + x.name + x.use + x.avoid + x.group).toLowerCase().includes(q))
   );
@@ -781,8 +921,15 @@ function renderHoriz() {{
 }}
 
 function renderVpro() {{
+  const sk = state.skFilter ? (DATA.skeletons || []).find(s => s.id === state.skFilter) : null;
+  const bar = document.getElementById('vpro-sk-bar');
+  if (sk) {{
+    bar.style.display = 'flex';
+    bar.innerHTML = `<span>当前按骨架 <b>${{sk.id}} · ${{sk.name}}</b> 白名单过滤（已自动隐藏禁区组件）</span><button class="btn" style="flex:0 0 auto" onclick="clearSkFilter()">显示全部竖屏组件</button>`;
+  }} else bar.style.display = 'none';
   const q = document.getElementById('vpro-q').value.trim().toLowerCase();
   const list = DATA.vpro.filter(x =>
+    skAllows(sk, x) &&
     (state.vproGroup === '全部' || x.group === state.vproGroup) &&
     (!q || (x.id + x.name + x.use + x.avoid + x.group).toLowerCase().includes(q))
   );
@@ -918,16 +1065,16 @@ document.getElementById('props-filter').addEventListener('click', e => {{
 }});
 document.getElementById('btn-copy-top').addEventListener('click', copyPrompt);
 document.getElementById('btn-copy-cart').addEventListener('click', copyPrompt);
-document.getElementById('btn-clear-cart').addEventListener('click', () => {{ state.picked = []; state.pickedFx = []; state.propStyle = ''; state.theme = ''; renderHoriz(); renderVpro(); renderProps(); renderFx(); renderThemes(); updateUI(); }});
+document.getElementById('btn-clear-cart').addEventListener('click', () => {{ state.picked = []; state.pickedFx = []; state.propStyle = ''; state.theme = ''; state.skeleton = ''; state.skFilter = ''; renderSkeletons(); renderHoriz(); renderVpro(); renderProps(); renderFx(); renderThemes(); updateUI(); }});
 document.getElementById('btn-reset').addEventListener('click', () => {{
-  state.topic = ''; state.assets = ''; state.picked = []; state.pickedFx = []; state.propStyle = ''; state.theme = '';
+  state.topic = ''; state.assets = ''; state.picked = []; state.pickedFx = []; state.propStyle = ''; state.theme = ''; state.skeleton = ''; state.skFilter = '';
   document.getElementById('f-topic').value = ''; document.getElementById('f-assets').value = '';
-  renderHoriz(); renderVpro(); renderProps(); renderFx(); renderThemes(); updateUI();
+  renderSkeletons(); renderHoriz(); renderVpro(); renderProps(); renderFx(); renderThemes(); updateUI();
 }});
 
 initGroups('horiz-groups', DATA.horiz, 'horizGroup', renderHoriz);
 initGroups('vpro-groups', DATA.vpro, 'vproGroup', renderVpro);
-renderHoriz(); renderVpro(); renderProps(); renderFx(); renderThemes(); updateUI();
+renderSkeletons(); renderHoriz(); renderVpro(); renderProps(); renderFx(); renderThemes(); updateUI();
 </script>
 </body>
 </html>

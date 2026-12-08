@@ -42,6 +42,7 @@
 - `scripts/fonts.py` 与 `kit/fonts/library.json`（免费可商用中英数字体目录、一键下载安装、自动配通 `local.json` 与样张生成）
 - `references/presenter.md`（开拍前拍摄指导单）与 `references/scripting.md`（横屏长片量化节奏标尺、一图贯穿全片法、0–5s/40%/80% 留人钩子与情绪曲线挑乐）
 - `kit/themes.json`、`kit/theme.js`、`kit/theme.css` 与 `scripts/render_theme_gallery.mjs`（100% 原创 8 套全赛道骨架皮肤参数库 + CSS 变量整片一键换肤与混搭微调引擎，交互思路借鉴 `skin.tsx` MIT 参数化概念）
+- `kit/skeletons.json`、`kit/skeleton.js` 与 `scripts/teardown_skeleton.py`（导演宪法骨架库 + `KIT.skeleton()` 自动换肤与 `--check` 禁区组件校验 + 大 V 视频 1–3 条对标逆推抽帧量化与 `candidate → promote` 入库门禁；流程架构借鉴 `49.gx.cn/atlas.html` 思路，全部独立实现）
 
 **未合入**：对方 Remotion/React 引擎、霓虹/荧光绿多风格皮肤与纯炫技噱头、“数据来源上屏”做法（与规矩 16 冲突）、商业展示页与会员系统。
 
