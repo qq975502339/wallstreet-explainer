@@ -20,3 +20,6 @@ sheets/
 compare/
 films/
 debug.log
+
+# 本地下载的商用字体文件（由 scripts/fonts.py install 自动拉取，不入库）
+/fonts/

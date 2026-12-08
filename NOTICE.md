@@ -36,7 +36,11 @@
 - `scripts/match_shots.py`（17+ 类台词信号规则预匹配与导演表初稿）
 - `scripts/build_atlas.py` 与 `kit/gallery/atlas.html`（离线交互式选景词典、“别用在”避坑红线、快速开工单与提示词购物车）
 - `scripts/render.mjs` `--cache`（按镜头指纹缓存的增量分段渲染）
-- `kit/ext.css`、`kit/ext_core.js`、`kit/ext_data.js`、`kit/ext_evidence.js`、`kit/ext_logic.js`、`kit/ext_editorial.js`、`kit/ext_tech.js`、`kit/ext_pro.js` 及 `kit/kit.js` 通用 `fx` 层（120 个按华尔街深石墨+暖金画风完全独立重写、支持横竖屏自适应的扩展场景 + 6 种通用镜头画面效果）
+- `kit/ext.css`、`kit/ext_core.js`、`kit/ext_data.js`、`kit/ext_evidence.js`、`kit/ext_logic.js`、`kit/ext_editorial.js`、`kit/ext_tech.js`、`kit/ext_pro.js`、`kit/ext_kits.js` 及 `kit/kit.js` 通用 `fx` 层（132 个按华尔街深石墨+暖金画风完全独立重写、支持横竖屏自适应的扩展场景 + 封面三件套 / 竖屏二代挂件 / 横屏栏目长片套组 + 6 种通用镜头画面效果）
+- `scripts/cover.mjs`（一图三版 × 抖音/视频号/横版多平台自适应封面批量生成器）
+- `scripts/host_grade.py`、`scripts/host_audio.py`、`scripts/host_polish.py`（人脸锚定自动调光、边缘保真轻磨皮、底噪自测降噪修音至 -14 LUFS、无版权钢琴铺底合成与时长锁定精修）
+- `scripts/fonts.py` 与 `kit/fonts/library.json`（免费可商用中英数字体目录、一键下载安装、自动配通 `local.json` 与样张生成）
+- `references/presenter.md`（开拍前拍摄指导单）与 `references/scripting.md`（横屏长片量化节奏标尺、一图贯穿全片法、0–5s/40%/80% 留人钩子与情绪曲线挑乐）
 
 **未合入**：对方 Remotion/React 引擎、霓虹/荧光绿多风格皮肤与纯炫技噱头、“数据来源上屏”做法（与规矩 16 冲突）、商业展示页与会员系统。
 

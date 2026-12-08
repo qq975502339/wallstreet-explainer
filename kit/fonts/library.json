@@ -1,0 +1,266 @@
+{
+  "meta": {
+    "note": "wallstreet-explainer 免费可商用字体库与搭配清单。灵感借鉴 xiaolin-talk-kit/fonts/library.json (MIT)，所有字体均为官方声明免费商用或 SIL OFL / Apache / IPA 开源授权。"
+  },
+  "roles": ["sub", "title", "accent", "num"],
+  "fonts": {
+    "bebas-neue": {
+      "name": "Bebas Neue 经典数字体",
+      "file": "BebasNeue-Regular.ttf",
+      "cat": "数字与英文",
+      "mood": "华尔街紧缩大数字首选",
+      "license": "SIL OFL 1.1（免费商用）",
+      "from": "Google Fonts",
+      "urls": [
+        "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/bebasneue/BebasNeue-Regular.ttf",
+        "https://raw.githubusercontent.com/google/fonts/main/ofl/bebasneue/BebasNeue-Regular.ttf"
+      ]
+    },
+    "montserrat-vf": {
+      "name": "Montserrat 几何英文",
+      "file": "Montserrat-VF.ttf",
+      "cat": "数字与英文",
+      "mood": "现代财经眉标与英文副标",
+      "license": "SIL OFL 1.1（免费商用）",
+      "from": "Google Fonts",
+      "urls": [
+        "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/montserrat/Montserrat%5Bwght%5D.ttf",
+        "https://raw.githubusercontent.com/google/fonts/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf"
+      ]
+    },
+    "montserrat-italic-vf": {
+      "name": "Montserrat 斜体",
+      "file": "Montserrat-Italic-VF.ttf",
+      "cat": "数字与英文",
+      "mood": "英文引语与注释斜体",
+      "license": "SIL OFL 1.1（免费商用）",
+      "from": "Google Fonts",
+      "urls": [
+        "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/montserrat/Montserrat-Italic%5Bwght%5D.ttf",
+        "https://raw.githubusercontent.com/google/fonts/main/ofl/montserrat/Montserrat-Italic%5Bwght%5D.ttf"
+      ]
+    },
+    "shuhei": {
+      "name": "阿里妈妈数黑体",
+      "file": "AlimamaShuHeiTi-Bold.ttf",
+      "cat": "标题黑体",
+      "mood": "厚重方正、财经大字与单位标配",
+      "license": "官方声明免费商用",
+      "from": "阿里妈妈智造字",
+      "urls": [
+        "https://cdn.jsdelivr.net/npm/@fontpkg/alimama-shu-hei-ti@1.0.5/AlimamaShuHeiTi-Bold.ttf"
+      ]
+    },
+    "misans-regular": {
+      "name": "MiSans 常规",
+      "file": "MiSans-Regular.ttf",
+      "cat": "正文与字幕",
+      "mood": "极简干净、长字幕清晰耐看",
+      "license": "MiSans 字体许可协议（免费商用）",
+      "from": "小米 MiSans 官网",
+      "urls": [
+        "https://cdn.jsdelivr.net/npm/@fontpkg/mi-sans@4.3.0/MiSans-Regular.otf"
+      ]
+    },
+    "misans-semibold": {
+      "name": "MiSans 半粗",
+      "file": "MiSans-Semibold.otf",
+      "cat": "正文与字幕",
+      "mood": "卡片正文与标注",
+      "license": "MiSans 字体许可协议（免费商用）",
+      "from": "小米 MiSans 官网",
+      "urls": [
+        "https://cdn.jsdelivr.net/npm/@fontpkg/mi-sans@4.3.0/MiSans-Semibold.otf"
+      ]
+    },
+    "misans-heavy": {
+      "name": "MiSans 特粗",
+      "file": "MiSans-Heavy.otf",
+      "cat": "标题黑体",
+      "mood": "现代无衬线重标题",
+      "license": "MiSans 字体许可协议（免费商用）",
+      "from": "小米 MiSans 官网",
+      "urls": [
+        "https://cdn.jsdelivr.net/npm/@fontpkg/mi-sans@4.3.0/MiSans-Heavy.otf"
+      ]
+    },
+    "siyuan-hei-heavy": {
+      "name": "思源黑体 特粗",
+      "file": "SourceHanSansSC-Heavy.otf",
+      "cat": "标题黑体",
+      "mood": "大厂级稳重标题与封面大字",
+      "license": "SIL OFL 1.1（免费商用）",
+      "from": "Adobe / Google",
+      "urls": [
+        "https://cdn.jsdelivr.net/npm/@fontpkg/source-han-sans-sc@2.5.3/SourceHanSansSC-Heavy.otf"
+      ]
+    },
+    "harmony-bold": {
+      "name": "鸿蒙黑体 粗",
+      "file": "HarmonyOS_Sans_SC_Bold.ttf",
+      "cat": "正文与字幕",
+      "mood": "科技感强、屏幕阅读极佳",
+      "license": "HarmonyOS Sans 许可协议（免费商用）",
+      "from": "华为开发者官网",
+      "urls": [
+        "https://cdn.jsdelivr.net/npm/@fontpkg/harmony-os-sans-sc@1.0.3/HarmonyOS_Sans_SC_Bold.ttf"
+      ]
+    },
+    "puhui-bold": {
+      "name": "阿里巴巴普惠体 粗",
+      "file": "AlibabaPuHuiTi-3-85-Bold.ttf",
+      "cat": "正文与字幕",
+      "mood": "商业解说万能稳健黑体",
+      "license": "官方声明免费商用",
+      "from": "阿里巴巴普惠体官网",
+      "urls": [
+        "https://cdn.jsdelivr.net/npm/@fontpkg/alibaba-pu-hui-ti-3-0@3.1.2/AlibabaPuHuiTi-3-85-Bold.ttf"
+      ]
+    },
+    "douyin": {
+      "name": "抖音美好体",
+      "file": "DouyinSansBold.otf",
+      "cat": "标题黑体",
+      "mood": "略带倾斜动感、竖屏口播极吸睛",
+      "license": "官方声明免费商用",
+      "from": "抖音品牌官网",
+      "urls": [
+        "https://cdn.jsdelivr.net/npm/@fontpkg/douyin-sans@1.0.0/DouyinSansBold.otf"
+      ]
+    },
+    "smiley": {
+      "name": "得意黑",
+      "file": "SmileySans-Oblique.otf",
+      "cat": "标题黑体",
+      "mood": "窄高斜体、爆款花字与封面利器",
+      "license": "SIL OFL 1.1（免费商用）",
+      "from": "atelier-anchor/smiley-sans",
+      "urls": [
+        "https://cdn.jsdelivr.net/npm/@fontpkg/smiley-sans@2.0.4/SmileySans-Oblique.otf"
+      ]
+    },
+    "pangmen-biaoti": {
+      "name": "庞门正道标题体",
+      "file": "PangMenZhengDaoBiaoTi.ttf",
+      "cat": "标题黑体",
+      "mood": "凌厉力量感、金融/国际博弈大标题",
+      "license": "官方声明免费商用",
+      "from": "庞门正道",
+      "urls": [
+        "https://cdn.jsdelivr.net/npm/@fontpkg/pang-men-zheng-dao-biao-ti-ti-mian-fei-ban@4.0.0/%E5%BA%9E%E9%97%A8%E6%AD%A3%E9%81%93%E6%A0%87%E9%A2%98%E4%BD%93%E5%85%8D%E8%B4%B9%E7%89%88.ttf"
+      ]
+    },
+    "youshe-hei": {
+      "name": "优设标题黑",
+      "file": "YouSheBiaoTiHei.ttf",
+      "cat": "标题黑体",
+      "mood": "速度感强、快节奏商业拆解",
+      "license": "官方声明免费商用",
+      "from": "优设网",
+      "urls": [
+        "https://cdn.jsdelivr.net/npm/@fontpkg/you-she-biao-ti-hei@1.0.0/%E4%BC%98%E8%AE%BE%E6%A0%87%E9%A2%98%E9%BB%91.ttf"
+      ]
+    },
+    "jinbu": {
+      "name": "钉钉进步体",
+      "file": "DingTalkJinBuTi.ttf",
+      "cat": "标题黑体",
+      "mood": "7度微斜、锐利科技商业感",
+      "license": "官方声明免费商用",
+      "from": "钉钉官网",
+      "urls": [
+        "https://cdn.jsdelivr.net/npm/@fontpkg/ding-talk-jin-bu-ti@1.0.3/DingTalk%20JinBuTi.ttf"
+      ]
+    },
+    "zcool-huangyou": {
+      "name": "站酷庆科黄油体",
+      "file": "ZCOOLQingKeHuangYou.ttf",
+      "cat": "标题黑体",
+      "mood": "紧凑圆润、竖屏大字幕很讨喜",
+      "license": "SIL OFL 1.1（免费商用）",
+      "from": "Google Fonts",
+      "urls": [
+        "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/zcoolqingkehuangyou/ZCOOLQingKeHuangYou-Regular.ttf"
+      ]
+    },
+    "noto-serif-black": {
+      "name": "思源宋体 特粗",
+      "file": "NotoSerifSC-Black.ttf",
+      "cat": "宋体与书卷",
+      "mood": "横屏深度长片章节标题/暗红竖幅绝配",
+      "license": "SIL OFL 1.1（免费商用）",
+      "from": "Google Fonts",
+      "urls": [
+        "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/notoserifsc/NotoSerifSC%5Bwght%5D.ttf"
+      ]
+    },
+    "mashan": {
+      "name": "马善政毛笔楷书",
+      "file": "MaShanZheng-Regular.ttf",
+      "cat": "手写与书法",
+      "mood": "历史典故与金句点睛",
+      "license": "SIL OFL 1.1（免费商用）",
+      "from": "Google Fonts",
+      "urls": [
+        "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/mashanzheng/MaShanZheng-Regular.ttf"
+      ]
+    }
+  },
+  "packs": {
+    "wallstreet": {
+      "name": "华尔街经典（默认核心包）",
+      "note": "wallstreet-explainer 原配四件套，装完即过 selftest 字体自检",
+      "fit": ["wallstreet", "horizontal", "vertical"],
+      "roles": {
+        "sub": "misans-regular",
+        "title": "shuhei",
+        "accent": "montserrat-vf",
+        "num": "bebas-neue"
+      }
+    },
+    "xiaolin-talk": {
+      "name": "财经竖屏爆款（小Lin风）",
+      "note": "干净字幕配微斜动感标题，适合 3–8 分钟竖屏财经口播",
+      "fit": ["vertical", "xiaolin"],
+      "roles": {
+        "sub": "misans-semibold",
+        "title": "douyin",
+        "accent": "smiley",
+        "num": "bebas-neue"
+      }
+    },
+    "ziqi-wide": {
+      "name": "横屏深度栏目（子祺见微风）",
+      "note": "思源特粗宋体压阵章节条与竖幅，配鸿蒙黑体稳健字幕",
+      "fit": ["horizontal", "ziqi"],
+      "roles": {
+        "sub": "harmony-bold",
+        "title": "noto-serif-black",
+        "accent": "pangmen-biaoti",
+        "num": "bebas-neue"
+      }
+    },
+    "business-fast": {
+      "name": "商业快节奏拆解",
+      "note": "高辨识度粗标题 + 强节奏感，适合商业模式/热点拆解",
+      "fit": ["vertical", "horizontal"],
+      "roles": {
+        "sub": "zcool-huangyou",
+        "title": "youshe-hei",
+        "accent": "mashan",
+        "num": "shuhei"
+      }
+    },
+    "tech-clean": {
+      "name": "科技极简研报风",
+      "note": "清晰现代几何感，适合 AI / 芯片 / 科技公司财报",
+      "fit": ["horizontal", "vertical"],
+      "roles": {
+        "sub": "puhui-bold",
+        "title": "jinbu",
+        "accent": "siyuan-hei-heavy",
+        "num": "bebas-neue"
+      }
+    }
+  }
+}

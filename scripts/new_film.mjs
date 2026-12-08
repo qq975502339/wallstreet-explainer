@@ -16,7 +16,7 @@ if (!dst) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').
 const D = path.resolve(dst);
 let local = {}; try { local = JSON.parse(fs.readFileSync(path.join(SK, 'scripts/local.json'), 'utf8')); } catch {}
 const FONTS = path.resolve(local.fonts_dir ?? path.join(SK, 'fonts'));
-const LIB = ['scripts/stage25d.js', 'scripts/film_base.js', 'scripts/moves.js', 'kit/kit.js', 'kit/scenes.js', 'kit/scenes_plus.js', 'kit/host.js', 'kit/kit.css', 'kit/vert.js', 'kit/vert.css', 'kit/vpro.js', 'kit/vpro.css', 'kit/ext.css', 'kit/ext_core.js', 'kit/ext_data.js', 'kit/ext_evidence.js', 'kit/ext_logic.js', 'kit/ext_editorial.js', 'kit/ext_tech.js', 'kit/ext_pro.js'];
+const LIB = ['scripts/stage25d.js', 'scripts/film_base.js', 'scripts/moves.js', 'kit/kit.js', 'kit/scenes.js', 'kit/scenes_plus.js', 'kit/host.js', 'kit/kit.css', 'kit/vert.js', 'kit/vert.css', 'kit/vpro.js', 'kit/vpro.css', 'kit/ext.css', 'kit/ext_core.js', 'kit/ext_data.js', 'kit/ext_evidence.js', 'kit/ext_logic.js', 'kit/ext_editorial.js', 'kit/ext_tech.js', 'kit/ext_pro.js', 'kit/ext_kits.js'];
 const cp = (a, b) => { fs.mkdirSync(path.dirname(b), {recursive: true}); fs.copyFileSync(a, b); };
 
 function copyLib() {

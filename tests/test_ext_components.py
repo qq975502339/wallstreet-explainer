@@ -9,20 +9,20 @@ KIT = ROOT / 'kit'
 
 
 def test_all_seven_extension_js_bundles_syntax_valid():
-    for fn in ('ext_core.js', 'ext_data.js', 'ext_evidence.js', 'ext_logic.js', 'ext_editorial.js', 'ext_tech.js', 'ext_pro.js'):
+    for fn in ('ext_core.js', 'ext_data.js', 'ext_evidence.js', 'ext_logic.js', 'ext_editorial.js', 'ext_tech.js', 'ext_pro.js', 'ext_kits.js'):
         p = KIT / fn
         assert p.is_file(), f'缺少扩展包 {fn}'
         r = subprocess.run(['node', '--check', str(p)], capture_output=True, text=True)
         assert r.returncode == 0, f'{fn} 语法报错: {r.stderr}'
 
 
-def test_ext_meta_exact_120_components_and_215_previews():
+def test_ext_meta_exact_132_components_and_234_previews():
     meta = json.loads((KIT / 'ext_meta.json').read_text(encoding='utf-8-sig'))
-    assert len(meta) == 120, f'期望正好 120 个扩展组件，当前为 {len(meta)}'
+    assert len(meta) == 132, f'期望正好 132 个扩展组件，当前为 {len(meta)}'
     ids = [m['id'] for m in meta]
-    assert len(set(ids)) == 120, '存在重复的扩展组件 id'
+    assert len(set(ids)) == 132, '存在重复的扩展组件 id'
 
-    # 校验 6 个包的精确数量：16 + 22 + 21 + 29 + 12 + 20 = 120
+    # 校验 7 个包的精确数量：16 + 22 + 21 + 29 + 12 + 20 + 12 = 132
     by_pack = {}
     for m in meta:
         by_pack[m['pack']] = by_pack.get(m['pack'], 0) + 1
@@ -33,15 +33,16 @@ def test_ext_meta_exact_120_components_and_215_previews():
         'ext_editorial': 29,
         'ext_tech': 12,
         'ext_pro': 20,
+        'kits': 12,
     }
 
-    # 校验横竖屏划分：95 双端通用 + 25 横屏专属
+    # 校验横竖屏划分：102 双端通用 + 30 横屏专属
     vert_ok = [m for m in meta if not m.get('horizOnly')]
     horiz_only = [m for m in meta if m.get('horizOnly')]
-    assert len(vert_ok) == 95
-    assert len(horiz_only) == 25
+    assert len(vert_ok) == 102
+    assert len(horiz_only) == 30
 
-    # 校验全部 120 张横屏实渲图 + 95 张竖屏实渲图真实存在且非空
+    # 校验全部 132 张横屏实渲图 + 102 张竖屏实渲图真实存在且非空
     for m in meta:
         hp = KIT / 'gallery' / 'ext' / f'{m["id"]}.jpg'
         assert hp.is_file() and hp.stat().st_size > 2000, f'缺少或损坏横屏样张: {hp}'
@@ -54,15 +55,15 @@ def test_starters_and_new_film_include_extensions():
     nf = (ROOT / 'scripts' / 'new_film.mjs').read_text(encoding='utf-8')
     sh = (ROOT / 'starter' / 'index.html').read_text(encoding='utf-8')
     sv = (ROOT / 'starter-v' / 'index.html').read_text(encoding='utf-8')
-    for fn in ('ext.css', 'ext_core.js', 'ext_data.js', 'ext_evidence.js', 'ext_logic.js', 'ext_editorial.js', 'ext_tech.js', 'ext_pro.js'):
+    for fn in ('ext.css', 'ext_core.js', 'ext_data.js', 'ext_evidence.js', 'ext_logic.js', 'ext_editorial.js', 'ext_tech.js', 'ext_pro.js', 'ext_kits.js'):
         assert fn in nf, f'new_film.mjs 漏拷 {fn}'
         assert fn in sh, f'starter/index.html 漏引 {fn}'
         assert fn in sv, f'starter-v/index.html 漏引 {fn}'
 
 
-def test_atlas_contains_161_horiz_and_129_vert():
+def test_atlas_contains_173_horiz_and_136_vert():
     html_text = (KIT / 'gallery' / 'atlas.html').read_text(encoding='utf-8')
-    assert '02 横屏场景（161）' in html_text
-    assert '03 竖屏场景（129）' in html_text
+    assert '02 横屏场景（173）' in html_text
+    assert '03 竖屏场景（136）' in html_text
     assert '05 画面效果 fx（6）' in html_text
     assert 'https://' not in html_text and 'http://' not in html_text

@@ -148,15 +148,52 @@ def match_line(line: dict, idx: int, total: int, beat_map: dict, vertical: bool 
     }
 
 
-def match_script(script: dict, timeline: dict = None, vertical: bool = False, has_host: bool = False) -> dict:
+def match_script(script: dict, timeline: dict = None, vertical: bool = False, has_host: bool = False, wide_show: bool = False) -> dict:
     lines = script.get('lines', [])
     beat_map = {str(b['id']): b for b in (timeline or {}).get('beats', [])}
     rows = [match_line(l, i, len(lines), beat_map, vertical=vertical, has_host=has_host) for i, l in enumerate(lines)]
 
+    # 横屏栏目长片模式（--wide-show）：自动映射为子祺见微式顶部章节条长片套组
+    if wide_show and not vertical:
+        wide_map = {
+            'chapter': 'widebanner',
+            'scene_story': 'wideframe',
+            'share_pct': 'widedata',
+            'single_num': 'widedata',
+            'compare_vs': 'widecard',
+            'evidence_doc': 'widecard',
+            'narrative': 'wideside',
+            'question': 'wideside',
+        }
+        for r in rows:
+            if r['signal'] in wide_map:
+                r['scene'] = wide_map[r['signal']]
+                r['scene_h'] = r['scene']
+
+    # 竖屏口播二代挂件提示（vertical + has_host）
+    if vertical and has_host:
+        v2_map = {
+            'compare_vs': 'vheadside',
+            'enum_list': 'vchest',
+            'share_pct': 'vbandstat',
+            'scene_story': 'vband',
+        }
+        for r in rows:
+            if r['signal'] in v2_map:
+                r['note'] = (r['note'] + '；' if r['note'] else '') + f'口播二代推荐 `{v2_map[r["signal"]]}`'
+
+    # 长片 40% / 80% 留人钩子检查点标注
+    n = len(rows)
+    if n >= 10:
+        idx40 = max(1, int(round(n * 0.4)))
+        idx80 = min(n - 1, int(round(n * 0.8)))
+        for idx_mark, tag in ((idx40, '【40%留人点】建议放反常识转折或翻背面账本'), (idx80, '【80%留人点】建议给可落地结论或反方边界检验')):
+            rows[idx_mark]['note'] = (rows[idx_mark]['note'] + '；' if rows[idx_mark]['note'] else '') + tag
+
     # 后处理防呆：检测连续 3 镜同场景，给出合并或换实拍提醒
     for i in range(2, len(rows)):
         if rows[i]['scene'] == rows[i - 1]['scene'] == rows[i - 2]['scene']:
-            rows[i]['note'] = f'连续 3 镜都是 {rows[i]["scene"]}：建议合并成一镜多 step，或中间插一段实拍/口播换节奏'
+            rows[i]['note'] = (rows[i]['note'] + '；' if rows[i]['note'] else '') + f'连续 3 镜都是 {rows[i]["scene"]}：建议合并成一镜多 step，或中间插一段实拍/口播换节奏'
 
     # 统计分布
     counts = {}
@@ -164,8 +201,9 @@ def match_script(script: dict, timeline: dict = None, vertical: bool = False, ha
         counts[r['scene']] = counts.get(r['scene'], 0) + 1
 
     return {
-        'mode': 'vertical' if vertical else 'horizontal',
+        'mode': 'vertical' if vertical else ('wide_show' if wide_show else 'horizontal'),
         'has_host': has_host,
+        'wide_show': wide_show,
         'total_lines': len(rows),
         'scene_counts': counts,
         'shots': rows,
@@ -202,12 +240,13 @@ def main():
     p.add_argument('--json', help='可选输出结构化 JSON 路径')
     p.add_argument('--vertical', action='store_true', help='按竖屏 9:16（vp- 精装组件）推荐')
     p.add_argument('--host', action='store_true', help='开启真人口播模式（附带“她在哪”机位建议）')
+    p.add_argument('--wide-show', action='store_true', help='开启横屏深度栏目长片模式（wideside/widecard/widebanner/wideframe/widedata）')
     args = p.parse_args()
 
     sp = Path(args.script)
     script = json.loads(sp.read_text(encoding='utf-8-sig'))
     tl = json.loads(Path(args.timeline).read_text(encoding='utf-8-sig')) if args.timeline else None
-    plan = match_script(script, timeline=tl, vertical=args.vertical, has_host=args.host)
+    plan = match_script(script, timeline=tl, vertical=args.vertical, has_host=args.host, wide_show=args.wide_show)
 
     out_md = Path(args.out) if args.out else sp.parent / 'director_draft.md'
     out_md.parent.mkdir(parents=True, exist_ok=True)

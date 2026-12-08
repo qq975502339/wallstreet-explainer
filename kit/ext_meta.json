@@ -1318,5 +1318,137 @@
     "use": "在真实合影、发布会或现场照片里，用手绘一笔红/金椭圆精准圈出“就是这个人/这个物件”",
     "avoid": "仅限横屏 16:9！圈住的一定要是当前台词点名的主角",
     "params": "title, brow, img, cx(0..1), cy(0..1), rx, ry, name, role"
+  },
+  {
+    "id": "cover_a",
+    "name": "封面 A · 大字压底",
+    "pack": "kits",
+    "group": "封面与栏目套组",
+    "horizOnly": false,
+    "vertAlt": "",
+    "use": "配合 scripts/cover.mjs 一键导出抖音/视频号/B站三尺寸封面；大字压底、主图渐变融暗、附 2–3 枚核对数字小卡",
+    "avoid": "标题每行不要超过 8–10 字；人像图务必传 faceX/faceY 防止文字压脸",
+    "params": "img, tag, l1, l2, chips, brand, bg, hot, faceX, faceY"
+  },
+  {
+    "id": "cover_b",
+    "name": "封面 B · 满图描边大字",
+    "pack": "kits",
+    "group": "封面与栏目套组",
+    "horizOnly": false,
+    "vertAlt": "",
+    "use": "主图极有视觉冲击力（特写人像、新闻现场）时用，满图暗角配粗描边倾斜大字，信息流辨识度极高",
+    "avoid": "不要在复杂杂乱背景上不加暗角硬放细字；最多两行标题",
+    "params": "img, tag, l1, l2, brand, hot, faceX, faceY"
+  },
+  {
+    "id": "cover_c",
+    "name": "封面 C · 撞色斜切分屏",
+    "pack": "kits",
+    "group": "封面与栏目套组",
+    "horizOnly": false,
+    "vertAlt": "",
+    "use": "观点犀利、对比强烈的话题封面：半幅强暖金/主题色斜切色块 + 反色大字，另半幅高清人像/素材",
+    "avoid": "不要用低对比度灰背景配亮色字；斜切块里字数宜短（4–7 字/行）",
+    "params": "img, tag, l1, l2, chips, brand, hot, faceX, faceY"
+  },
+  {
+    "id": "vband",
+    "name": "竖屏素材带 + 圆头像 + 进度牌",
+    "pack": "kits",
+    "group": "封面与栏目套组",
+    "horizOnly": false,
+    "vertAlt": "",
+    "use": "爆款财经竖屏最高频版式：中间 1080×842 放横屏素材，上下自动垫同源放大虚化底，右上大圆头像，底部挂贯穿进度牌",
+    "avoid": "不要把重要图表压到 1620px 以下的平台黑边区；单张素材停留建议 2–4 秒",
+    "params": "img, avatar, caption, items, active, tag, bandTop, bandH"
+  },
+  {
+    "id": "vchest",
+    "name": "全屏胸口卡片 + 章节旗 + 频道标",
+    "pack": "kits",
+    "group": "封面与栏目套组",
+    "horizOnly": false,
+    "vertAlt": "",
+    "use": "真人全屏口播拆解“3 种玩法 / 4 个步骤”时用：左上挂章节旗，胸口排一排状态卡片（讲到哪张亮金），底边压频道角标",
+    "avoid": "胸口卡片不要超过 4 张；严格压在胸口以下、字幕以上，绝不遮脸",
+    "params": "bgImg, badge, chapter, cards(title,sub,tag,tone,on), channel, caption"
+  },
+  {
+    "id": "vheadside",
+    "name": "头侧双人对比贴纸",
+    "pack": "kits",
+    "group": "封面与栏目套组",
+    "horizOnly": false,
+    "vertAlt": "",
+    "use": "全屏口播对比两家公司/两位主角/两种路线时，左右头侧各贴一枚头像+粗描边名称，讲到谁谁亮、另一侧自动灰暗退后",
+    "avoid": "不要放在人脸正前方；每侧标签控制在 2–5 字",
+    "params": "bgImg, left(name,tag,img), right(name,tag,img), focus(left|right|both), caption"
+  },
+  {
+    "id": "vbandstat",
+    "name": "素材带大数字 + 竖排概念标题",
+    "pack": "kits",
+    "group": "封面与栏目套组",
+    "horizOnly": false,
+    "vertAlt": "",
+    "use": "在素材带上盖半透暗幕弹出核心巨型数字（或右侧采访原话大引号），左上配竖排概念大标题，一帧给足概念+数据+画面",
+    "avoid": "不要同时塞满数字和长段落引语，二选一保持呼吸感",
+    "params": "img, avatar, sideTitle, sideEn, value, unit, label, quote, caption"
+  },
+  {
+    "id": "wideside",
+    "name": "长片 · 顶栏导航 + 人让位右素材窗",
+    "pack": "kits",
+    "group": "封面与栏目套组",
+    "horizOnly": true,
+    "vertAlt": "vband",
+    "use": "8–14 分钟横屏深度长片核心版式：顶部常驻章节导航条（当前章亮金）+ 底部频道条 + 左侧主持人自动让位 + 右侧金边大素材窗 + 悬浮黑板大词",
+    "avoid": "横屏长片专用，竖屏请改用 vband；章节总数控制在 4–6 章，标题字数尽量对仗",
+    "params": "chapters, chapterIdx, channel, hostImg, mediaImg, popWord, caption"
+  },
+  {
+    "id": "widecard",
+    "name": "长片 · 左素材窗 + 右主持人名片卡",
+    "pack": "kits",
+    "group": "封面与栏目套组",
+    "horizOnly": true,
+    "vertAlt": "vchest",
+    "use": "深度长片切入数据/案例时，左侧放 1200px 大素材窗，右侧挂“主持人上半身 + 金线斜体姓名/身份条”名片卡",
+    "avoid": "横屏长片专用；名片身份条最多两行简短头衔，不要写长简历",
+    "params": "chapters, chapterIdx, channel, mediaImg, hostImg, name, role, caption"
+  },
+  {
+    "id": "widebanner",
+    "name": "长片 · 满屏素材 + 暗红竖幅 + 圆头像",
+    "pack": "kits",
+    "group": "封面与栏目套组",
+    "horizOnly": true,
+    "vertAlt": "vbandstat",
+    "use": "一章里切进命名小节（如「生产与计价的错配」）时，满屏铺素材、左侧滑出暗红金边竖幅、右上挂金边大圆头像",
+    "avoid": "横屏长片专用；竖幅文字 6–12 字最耐看，不要写满整段话",
+    "params": "chapters, chapterIdx, channel, mediaImg, hostImg, bannerText, caption"
+  },
+  {
+    "id": "wideframe",
+    "name": "长片 · 暗红绒布双金线画框",
+    "pack": "kits",
+    "group": "封面与栏目套组",
+    "horizOnly": true,
+    "vertAlt": "vband",
+    "use": "长片里讲历史典故、打比方或回顾档案照片时，把素材放进暗红绒布底 + 双金线画框中，左下配小方头像，仪式感极强",
+    "avoid": "不要整集都用画框，只留给“讲故事 / 历史类比”段落，和科技数据面板拉开反差",
+    "params": "chapters, chapterIdx, channel, mediaImg, hostImg, topicTag, caption"
+  },
+  {
+    "id": "widedata",
+    "name": "长片 · 10格图标量化数据面板",
+    "pack": "kits",
+    "group": "封面与栏目套组",
+    "horizOnly": true,
+    "vertAlt": "grid",
+    "use": "连讲一组百分比或份额数据时（如 60% 电动车、80% 光伏），玻璃卡片上大数字滚上去，下方 10 格图标同步点亮，一目了然",
+    "avoid": "只适合百分比或 0–10 刻度占比；多方横向对比可传入 rows 自动切换对比条模式",
+    "params": "chapters, chapterIdx, channel, title, indexLabel, label, value, unit, icon, rows, note"
   }
 ]

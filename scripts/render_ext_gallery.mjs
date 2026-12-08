@@ -40,6 +40,7 @@ function makeHarnessHTML(vert) {
 <script src="/kit/ext_editorial.js"></script>
 <script src="/kit/ext_tech.js"></script>
 <script src="/kit/ext_pro.js"></script>
+<script src="/kit/ext_kits.js"></script>
 <script>
 window.renderOne = async (id) => {
   const meta = window.KIT_EXT.META[id];
