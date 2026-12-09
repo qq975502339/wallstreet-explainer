@@ -298,13 +298,18 @@ def build_html() -> str:
     props = load_prop_styles()
     ext_meta = load_ext_meta()
 
-    horiz_items = list(HORIZ_SCENES)
+    gal = ROOT / 'kit' / 'gallery'
+    horiz_items = []
+    for sc in HORIZ_SCENES:
+        gif_rel = f'gif_h/{sc["id"]}.gif'
+        horiz_items.append({**sc, 'img': gif_rel if (gal / gif_rel).is_file() else sc['img']})
     for m in ext_meta:
+        gif_rel = f'ext/{m["id"]}.gif'
         horiz_items.append({
             'id': m['id'],
             'name': m['name'] + (' [横屏专属]' if m.get('horizOnly') else ''),
             'group': '扩展 · ' + m['group'],
-            'img': f'ext/{m["id"]}.jpg',
+            'img': gif_rel if (gal / gif_rel).is_file() else f'ext/{m["id"]}.jpg',
             'use': m['use'],
             'avoid': m['avoid'],
             'params': m.get('params', ''),
@@ -312,16 +317,19 @@ def build_html() -> str:
 
     vpro_items = []
     for sc in VPRO_SCENES:
-        img_rel = f'vpro/{sc["id"]}.jpg' if (ROOT / 'kit' / 'gallery' / 'vpro' / f'{sc["id"]}.jpg').is_file() else ''
+        gif_rel = f'gif_v/{sc["id"]}.gif'
+        jpg_rel = f'vpro/{sc["id"]}.jpg'
+        img_rel = gif_rel if (gal / gif_rel).is_file() else (jpg_rel if (gal / jpg_rel).is_file() else '')
         vpro_items.append({**sc, 'img': img_rel})
     for m in ext_meta:
         if m.get('horizOnly'):
             continue
+        gif_rel = f'ext_v/{m["id"]}.gif'
         vpro_items.append({
             'id': m['id'],
             'name': m['name'],
             'group': '扩展 · ' + m['group'],
-            'img': f'ext_v/{m["id"]}.jpg',
+            'img': gif_rel if (gal / gif_rel).is_file() else f'ext_v/{m["id"]}.jpg',
             'use': m['use'],
             'avoid': m['avoid'],
             'params': m.get('params', ''),
@@ -447,6 +455,7 @@ main {{ padding: 22px 0; }}
 .fx-frame svg rect {{ stroke: #dfb45f; stroke-width: 2.5; fill: none; stroke-dasharray: 1 1; animation: fxFrameDraw 3.6s ease-in-out infinite; }}
 .fx-sweep .fx-sweep-bar {{ position: absolute; inset: -25%; background: linear-gradient(90deg, rgba(232,207,134,0) 36%, rgba(232,207,134,.55) 50%, rgba(232,207,134,0) 64%); animation: fxSweepRun 2.8s ease-in-out infinite; }}
 .badge {{ position: absolute; left: 10px; top: 10px; background: rgba(10,12,16,.8); color: var(--gold); font-size: 11px; padding: 2px 8px; border-radius: 6px; border: 1px solid rgba(223,180,95,.35); }}
+.gif-tag {{ position: absolute; right: 10px; top: 10px; background: rgba(10,12,16,.82); color: #8be2aa; font-size: 10px; font-weight: 700; letter-spacing: .06em; padding: 2px 6px; border-radius: 5px; border: 1px solid rgba(105,201,143,.45); }}
 .body {{ padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }}
 .head {{ display: flex; align-items: center; justify-content: space-between; gap: 8px; }}
 .title {{ font-size: 15px; font-weight: 700; color: #fff; }}
@@ -593,7 +602,7 @@ main {{ padding: 22px 0; }}
   <section id="tab-vpro" class="panel">
     <div id="vpro-sk-bar" class="banner-tip" style="display:none"></div>
     <div class="banner-tip">
-      <span>竖屏 9:16 共收录 <b>{len(vpro_items)} 个场景</b>（20 个精装 vp- + 14 个 v- 补充 + 79 个自适应华尔街扩展组件），全部带实渲预览图。</span>
+      <span>竖屏 9:16 共收录 <b>{len(vpro_items)} 个场景</b>（20 个精装 vp- + 14 个 v- 补充 + {len(vpro_items) - len(VPRO_SCENES)} 个自适应华尔街扩展组件），全部为实渲动效 GIF。</span>
       <button class="btn" style="flex:0 0 auto" onclick="openImg('../../examples/vpro-gallery/gallery12.jpg')">查看 12 组件合集样张</button>
     </div>
     <div class="toolbar">
@@ -904,8 +913,9 @@ function renderHoriz() {{
     const on = state.picked.includes(x.id);
     return `<article class="card ${{on ? 'picked' : ''}}">
       <div class="thumb" onclick="openImg('${{x.img}}')">
-        <img src="${{x.img}}" alt="${{x.name}}" loading="lazy">
+        <img src="${{x.img}}" alt="${{x.name}}" loading="lazy" decoding="async">
         <span class="badge">${{x.group}}</span>
+        ${{x.img.endsWith('.gif') ? '<span class="gif-tag">GIF</span>' : ''}}
       </div>
       <div class="body">
         <div class="head"><span class="title">${{x.name}}</span><span class="code">${{x.id}}</span></div>
@@ -937,8 +947,9 @@ function renderVpro() {{
     const on = state.picked.includes(x.id);
     return `<article class="card ${{on ? 'picked' : ''}}">
       ${{x.img ? `<div class="thumb vpro" onclick="openImg('${{x.img}}')">
-        <img src="${{x.img}}" alt="${{x.name}}" loading="lazy">
+        <img src="${{x.img}}" alt="${{x.name}}" loading="lazy" decoding="async">
         <span class="badge">${{x.group}}</span>
+        ${{x.img.endsWith('.gif') ? '<span class="gif-tag">GIF</span>' : ''}}
       </div>` : ''}}
       <div class="body">
         <div class="head"><span class="title">${{x.name}}</span><span class="code">${{x.id}}</span></div>

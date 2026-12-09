@@ -67,3 +67,25 @@ def test_atlas_contains_173_horiz_and_136_vert():
     assert '03 竖屏场景（136）' in html_text
     assert '05 画面效果 fx（6）' in html_text
     assert 'https://' not in html_text and 'http://' not in html_text
+
+
+def test_all_309_atlas_component_gifs_exist_and_wired():
+    import re
+    from PIL import Image
+    html_text = (KIT / 'gallery' / 'atlas.html').read_text(encoding='utf-8')
+    m = re.search(r'const DATA = (\{.*?\});', html_text, re.S)
+    assert m, 'atlas.html 中未找到 DATA 载荷'
+    data = json.loads(m.group(1))
+    assert len(data['horiz']) == 173
+    assert len(data['vpro']) == 136
+    gal = KIT / 'gallery'
+    for bucket in ('horiz', 'vpro'):
+        for item in data[bucket]:
+            img = item['img']
+            assert img.endswith('.gif'), f'{bucket}/{item["id"]} 未使用 GIF: {img}'
+            fp = gal / img
+            assert fp.is_file() and fp.stat().st_size > 5000, f'缺少或损坏 GIF: {fp}'
+    # 抽检代表性 GIF 确保均为多帧动图
+    for rel in ('gif_h/number.gif', 'gif_h/footage.gif', 'gif_h/host.gif', 'gif_v/vp-words.gif', 'gif_v/v-host-cards.gif', 'ext/wideside.gif', 'ext_v/vband.gif'):
+        im = Image.open(gal / rel)
+        assert getattr(im, 'n_frames', 1) >= 8, f'{rel} 帧数不足'
