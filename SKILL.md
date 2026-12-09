@@ -198,7 +198,7 @@ node scripts/render.mjs --dir <片子目录> --video --h 720
 
 | 脚本 | 干什么 |
 |---|---|
-| `new_film.mjs` | 建片子：`<目录>` 新片，`--demo` / `--demo2` 示例片，`--sync` 只把 `lib/` 和 `assets/kit/` 更新到最新版 |
+| `new_film.mjs` | 建片子：`<目录>` 新片，`--demo` / `--demo2` 示例片，`--module commerce\|store_visit` 按需挂载独立卖货/探店模块，`--sync` 只把 `lib/` 和 `assets/kit/` 更新到最新版 |
 | `timeline_stub.mjs` | 没有配音时按字数估时间线（和 `temp_voice.py` 同格式，带 `stub:true`） |
 | `footage.py` | `search` 搜片 / `get` 下载（可只下一段、只下音频）/ `sheet` 带时间码的联系表 / `scenes` 镜头切点 / `extract` 抽 30fps 帧序列 / `wave` 看原声剪口的响度 |
 | `stock.py` | Pexels/Pixabay 免费图库 `search` 搜 / `get` 下（视频+图片，视频默认 ≤1080p，`--4k` / `--size original` 取全画质），写作者/许可/页面侧车 `.json`；key 写 `local.json`。只做空镜、气氛镜、通用画面，不当当事人证据（`references/sourcing.md`） |
@@ -228,6 +228,11 @@ node scripts/render.mjs --dir <片子目录> --video --h 720
 | `fonts.py` | 免费商用字体库管理器（目录见 `kit/fonts/library.json`）：`list` 查字、`install wallstreet` 一键下载核心四字并自动写通 `local.json` `fonts_dir`、`preview` 出样张挑字、`use` 切换字体包 |
 | `render_theme_gallery.mjs` | 实渲 8 套原创骨架皮肤（`kit/themes.json` S01–S08）在真实组件与字幕下的换装样张到 `kit/gallery/themes/`；片内调用 `KIT.theme('S03', overrides?)`（`kit/theme.js` + `theme.css`）可一键全片换肤 |
 | `teardown_skeleton.py` | 大 V 对标视频逆推骨架参数库：`analyze <1-3条视频或URL> --id K05 --name "..." [--vision] [--merge]` 抽 1fps 联系表并量化画幅/切镜密度/气口/人脸占比/主色板写入 `kit/skeletons.json`（默认 `candidate` 候选区）；真片过 QC 后 `promote <ID>` 晋升正式库并同步 `kit/skeleton.js` 与 `atlas.html` |
+| `render_atlas_gifs.mjs` `render_module_gifs.mjs` | 批量实渲全部 309 个主库组件与 12 个独立模块（卖货/探店）组件的横竖屏循环动效 GIF 进 `atlas.html` |
+| `local_media_pool.py` | 本地实拍素材池：`scan` 扫描 `<片子>/assets/local/`、`match` 按文件名与标签自动单次匹配进 `script.json` 镜头（优先用真拍素材） |
+| `publish_pack.py` | 成片一键发布打包：从 `timeline.json` 导 `.srt` 字幕、生成多平台标题/话题文案包、无损写入国标 GB 45438-2025 AIGC 元数据（`--ai-generated`）、可选导小红书 3:4（`--export-xhs`） |
+| `visual_memory.py` | 项目视觉记忆 `visual_memory.json`（锁定主体/服装/光线/禁止变化）与主播「正/侧/背/特写」四视图定妆锚提示词拼装 |
+| `modules/commerce/` `modules/store_visit/` | 两个完全独立的业务模块（卖货带货 / 本地探店）：各含 6 套原创横竖屏 GIF 组件、原版拷贝自 ClipForge 的 391 套模板（375 卖货 + 16 探店）与 22 运镜/14 色调预设、专属 4 评委口语审稿法、独立合规扫雷器（`ad_check.py` / `visit_check.py`）、分镜匹配器与 Hook×CTA 变体矩阵 |
 | `strip.py` | 连续帧拼图：一个动作 8 张，查静帧看不出来的穿帮；也用来拆参考片的动作 |
 | `audit.py` | 成片像素质检：视频抽帧 vs 同时刻静帧逐块比差，抓"静帧正常视频坏"；flagged 必须 0 或每条能解释，并排图 out/audit/flagged.jpg |
 | `sheet.py` | `--stills` 渲出来的单帧拼成联系表：`python sheet.py <单帧目录> <输出.jpg> <列数> <每格宽> t1,t2,…`；和参考片并排对照用 |

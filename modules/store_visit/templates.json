@@ -1,0 +1,540 @@
+{
+  "source": "ClipForge ad-templates.ts (verbatim copy)",
+  "module": "store_visit",
+  "count": 16,
+  "templates": [
+    {
+      "id": "food_crave",
+      "emoji": "🍜",
+      "name": {
+        "zh": "美食食欲",
+        "en": "Food Crave"
+      },
+      "tagline": {
+        "zh": "食欲暖光+微距滑移，食品类目专用",
+        "en": "Appetizing warm light + macro glide, made for food"
+      },
+      "group": "product_show",
+      "goodFor": [
+        "food"
+      ],
+      "styleType": "scenario",
+      "videoMode": "product_closeup",
+      "look": "food_appetizing",
+      "cameraPlan": {
+        "hook": "crash_push",
+        "product_reveal": "macro_glide",
+        "demo": "overhead_top",
+        "cta": "slow_push"
+      },
+      "compose": {
+        "captionPreset": "bold",
+        "bgm": "upbeat",
+        "bgmDuck": true,
+        "productCard": true
+      },
+      "scriptHint": {
+        "zh": "突出色泽、质地与热气蒸汽等食欲信号，文案调动味觉想象"
+      }
+    },
+    {
+      "id": "first_bite",
+      "emoji": "😋",
+      "name": {
+        "zh": "第一口试吃",
+        "en": "First Bite"
+      },
+      "tagline": {
+        "zh": "开袋收音+怼拍拉丝爆汁，第一口反应即卖点",
+        "en": "Crinkle-open audio, cheese-pull macro — the first bite is the pitch"
+      },
+      "group": "product_show",
+      "goodFor": [
+        "food"
+      ],
+      "styleType": "unboxing",
+      "videoMode": "product_closeup",
+      "look": "food_appetizing",
+      "cameraPlan": {
+        "hook": "macro_glide",
+        "product_reveal": "crash_push",
+        "demo": "focus_shift",
+        "cta": "slow_push"
+      },
+      "compose": {
+        "captionPreset": "minimal",
+        "bgm": "none",
+        "bgmDuck": false,
+        "quality": "hd",
+        "productCard": true
+      },
+      "scriptHint": {
+        "zh": "开袋/掰开的声音特写开场，怼拍拉丝流心爆汁瞬间，第一口真实反应收尾；保留原声不配BGM"
+      }
+    },
+    {
+      "id": "midnight_crave",
+      "emoji": "🌙",
+      "name": {
+        "zh": "深夜放毒",
+        "en": "Midnight Crave"
+      },
+      "tagline": {
+        "zh": "十二点的暗调暖光+冒热气，馋是会传染的",
+        "en": "Midnight warm light and rising steam — cravings are contagious"
+      },
+      "group": "lifestyle",
+      "goodFor": [
+        "food"
+      ],
+      "styleType": "scenario",
+      "videoMode": "scene_demo",
+      "look": "night_neon",
+      "cameraPlan": {
+        "hook": "slow_push",
+        "demo": "macro_glide",
+        "product_reveal": "focus_shift",
+        "cta": "push_then_hold"
+      },
+      "compose": {
+        "captionPreset": "minimal",
+        "bgm": "chill",
+        "bgmDuck": true
+      },
+      "scriptHint": {
+        "zh": "「十二点了，睡不着的进」低声开场，暗调暖光下加热/烹煮冒热气，吃第一口的满足表情收尾"
+      }
+    },
+    {
+      "id": "store_to_home",
+      "emoji": "🏪",
+      "name": {
+        "zh": "探店转同款",
+        "en": "Store to Home"
+      },
+      "tagline": {
+        "zh": "排队名店实拍→在家复刻同款，发现感带货",
+        "en": "The queue outside the shop, then the same taste at home — discovery sells"
+      },
+      "group": "story",
+      "goodFor": [
+        "food"
+      ],
+      "styleType": "story",
+      "videoMode": "scene_demo",
+      "look": "food_appetizing",
+      "cameraPlan": {
+        "hook": "pov_walk",
+        "pain_point": "handheld_real",
+        "demo": "overhead_top",
+        "product_reveal": "macro_glide",
+        "cta": "slow_push"
+      },
+      "compose": {
+        "captionPreset": "standard",
+        "bgm": "upbeat",
+        "bgmDuck": true,
+        "productCard": true
+      },
+      "scriptHint": {
+        "zh": "先探店实拍排队盛况，转折「不用排队家里也能吃到」，居家复刻同款并同框对比；店铺信息真实"
+      }
+    },
+    {
+      "id": "taste_challenge",
+      "emoji": "🌶️",
+      "name": {
+        "zh": "试吃挑战",
+        "en": "Taste Challenge"
+      },
+      "tagline": {
+        "zh": "传说中最辣/最酸的它，表情比文案诚实",
+        "en": "The legendary spice run — faces don't lie"
+      },
+      "group": "story",
+      "goodFor": [
+        "food"
+      ],
+      "styleType": "reversal",
+      "videoMode": "live_presenter",
+      "look": "daylight_clean",
+      "cameraPlan": {
+        "hook": "crash_push",
+        "demo": "handheld_real",
+        "product_reveal": "focus_shift",
+        "cta": "push_then_hold"
+      },
+      "compose": {
+        "captionPreset": "karaoke",
+        "bgm": "energetic",
+        "bgmDuck": true
+      },
+      "scriptHint": {
+        "zh": "以「传说中最XX的它」立挑战开场，真实试吃夸张但不做作的反应，结尾反转好评或诚实劝退"
+      }
+    },
+    {
+      "id": "staff_pick",
+      "emoji": "🛎️",
+      "name": {
+        "zh": "店员自购榜",
+        "en": "Staff Picks"
+      },
+      "tagline": {
+        "zh": "「我是店员，这些是我自己花钱买的」",
+        "en": "\"I work here — this is what I spend my own money on\""
+      },
+      "group": "presenter",
+      "styleType": "talking_head",
+      "videoMode": "live_presenter",
+      "look": "daylight_clean",
+      "cameraPlan": {
+        "hook": "crash_push",
+        "social_proof": "handheld_real",
+        "product_reveal": "macro_glide",
+        "cta": "slow_push"
+      },
+      "compose": {
+        "captionPreset": "standard",
+        "bgm": "chill",
+        "bgmDuck": true,
+        "productCard": true
+      },
+      "scriptHint": {
+        "zh": "以内部人自购视角开场（店员/员工），讲哪些自己真金白银回购、哪些不买，内部视角+自费事实必须真实"
+      }
+    },
+    {
+      "id": "blindfold_test",
+      "emoji": "🙈",
+      "name": {
+        "zh": "蒙眼盲测",
+        "en": "Blindfold Test"
+      },
+      "tagline": {
+        "zh": "盲测猜价格猜品牌，感官说了算",
+        "en": "Blindfolded, guessing the price — the senses cast the vote"
+      },
+      "group": "presenter",
+      "goodFor": [
+        "food",
+        "beauty"
+      ],
+      "styleType": "interview",
+      "videoMode": "live_presenter",
+      "look": "daylight_clean",
+      "cameraPlan": {
+        "hook": "crash_push",
+        "demo": "handheld_real",
+        "social_proof": "focus_shift",
+        "product_reveal": "push_then_hold",
+        "cta": "slow_push"
+      },
+      "compose": {
+        "captionPreset": "karaoke",
+        "bgm": "upbeat",
+        "bgmDuck": true
+      },
+      "scriptHint": {
+        "zh": "受试者蒙眼盲测（试吃/试用），只凭感官猜价格猜档次，揭晓瞬间的真实反应是核心；盲测过程真实"
+      }
+    },
+    {
+      "id": "mukbang_crunch",
+      "emoji": "🍿",
+      "name": {
+        "zh": "沉浸吃播",
+        "en": "Mukbang Crunch"
+      },
+      "tagline": {
+        "zh": "先听这一口脆响，吃到一半才报口味",
+        "en": "Hear the crunch first — flavor talk can wait"
+      },
+      "group": "lifestyle",
+      "goodFor": [
+        "food"
+      ],
+      "styleType": "scenario",
+      "videoMode": "scene_demo",
+      "look": "food_appetizing",
+      "cameraPlan": {
+        "hook": "crash_push",
+        "demo": "macro_glide",
+        "product_reveal": "focus_shift",
+        "cta": "slow_push"
+      },
+      "compose": {
+        "captionPreset": "minimal",
+        "bgm": "none"
+      },
+      "scriptHint": {
+        "zh": "近机位开吃，咀嚼脆响收音先行，吃到一半才口播口味与辣度，声音是主角；食用反应须真实不夸张表演"
+      }
+    },
+    {
+      "id": "group_buy_chain",
+      "emoji": "🤙",
+      "name": {
+        "zh": "接龙开团",
+        "en": "Group-Buy Chain"
+      },
+      "tagline": {
+        "zh": "咱们群今天团这个，已拼87单差13单成团",
+        "en": "Today's group deal — 87 in, 13 to go before it closes"
+      },
+      "group": "promo",
+      "goodFor": [
+        "food"
+      ],
+      "styleType": "talking_head",
+      "videoMode": "live_presenter",
+      "look": "warm_life",
+      "cameraPlan": {
+        "hook": "crash_push",
+        "product_reveal": "pull_reveal",
+        "demo": "macro_glide",
+        "social_proof": "slow_push",
+        "cta": "push_then_hold"
+      },
+      "compose": {
+        "captionPreset": "bold",
+        "bgm": "upbeat",
+        "bgmDuck": true,
+        "productCard": true
+      },
+      "scriptHint": {
+        "zh": "团长口吻开场「咱们群今天团这个」，团购价与截团时间，接龙氛围感收尾；拼单数据与截团时间须真实，不伪造成团进度"
+      }
+    },
+    {
+      "id": "store_visit",
+      "emoji": "🏮",
+      "name": {
+        "zh": "探店实测",
+        "en": "Store Visit"
+      },
+      "tagline": {
+        "zh": "人均30吃到扶墙，这家店我先替你踩了",
+        "en": "Best 30 yuan you'll ever spend — I checked so you don't have to"
+      },
+      "group": "lifestyle",
+      "goodFor": [
+        "food"
+      ],
+      "styleType": "scenario",
+      "videoMode": "scene_demo",
+      "look": "food_appetizing",
+      "cameraPlan": {
+        "hook": "pov_walk",
+        "demo": "macro_glide",
+        "product_reveal": "focus_shift",
+        "social_proof": "handheld_real",
+        "cta": "slow_push"
+      },
+      "compose": {
+        "captionPreset": "standard",
+        "bgm": "upbeat",
+        "bgmDuck": true
+      },
+      "scriptHint": {
+        "zh": "顾客视角推门进店，招牌产品沉浸实测（吃/用/试），人均价格+值不值结论收尾；探店体验真实，人均价格属实，与商家关系如实标注"
+      }
+    },
+    {
+      "id": "fair_crawl",
+      "emoji": "🌽",
+      "name": {
+        "zh": "赶大集探摊",
+        "en": "Country Fair Crawl"
+      },
+      "tagline": {
+        "zh": "东北大集十块钱，能吃一路",
+        "en": "Ten yuan at a country fair buys a whole crawl of snacks"
+      },
+      "group": "lifestyle",
+      "styleType": "scenario",
+      "videoMode": "scene_demo",
+      "look": "warm_life",
+      "cameraPlan": {
+        "hook": "pov_walk",
+        "demo": "handheld_real",
+        "product_reveal": "macro_glide",
+        "social_proof": "follow_track",
+        "cta": "slow_push"
+      },
+      "compose": {
+        "captionPreset": "standard",
+        "bgm": "upbeat",
+        "bgmDuck": true
+      },
+      "scriptHint": {
+        "zh": "「东北大集10块钱能买啥」钩子，逐摊试吃问价和摊主唠嗑砍价的巡游纪实，市集烟火气收在「同款干货小店直发，不用赶集也能买」"
+      },
+      "goodFor": [
+        "food"
+      ]
+    },
+    {
+      "id": "member_day",
+      "emoji": "📆",
+      "name": {
+        "zh": "周周会员日",
+        "en": "Weekly Member Day"
+      },
+      "tagline": {
+        "zh": "每周三，这家店等于半价",
+        "en": "Every Wednesday this place is basically half off"
+      },
+      "group": "promo",
+      "styleType": "talking_head",
+      "videoMode": "scene_demo",
+      "look": "daylight_clean",
+      "cameraPlan": {
+        "hook": "crash_push",
+        "demo": "focus_shift",
+        "product_reveal": "macro_glide",
+        "cta": "push_then_hold"
+      },
+      "compose": {
+        "captionPreset": "bold",
+        "bgm": "upbeat",
+        "bgmDuck": true
+      },
+      "scriptHint": {
+        "zh": "「每周三，这家店等于半价」固定周期锚点钩子，演示会员价与非会员价对比下单流程，「入会免费，下周三见」习惯养成收尾；会员价与门店价差必须真实"
+      },
+      "goodFor": [
+        "food"
+      ]
+    },
+    {
+      "id": "deal_audit",
+      "emoji": "🟰",
+      "name": {
+        "zh": "套餐值不值",
+        "en": "Deal-Worth Audit"
+      },
+      "tagline": {
+        "zh": "99的双人餐，按菜单价算了一遍",
+        "en": "The 99-yuan set menu, audited line by line"
+      },
+      "group": "promo",
+      "styleType": "comparison",
+      "videoMode": "scene_demo",
+      "look": "food_appetizing",
+      "cameraPlan": {
+        "hook": "crash_push",
+        "demo": "overhead_top",
+        "product_reveal": "macro_glide",
+        "social_proof": "handheld_real",
+        "cta": "slow_push"
+      },
+      "compose": {
+        "captionPreset": "bold",
+        "bgm": "upbeat",
+        "bgmDuck": true
+      },
+      "scriptHint": {
+        "zh": "「99的双人餐我按菜单价算了下」钩子，逐项核对菜单原价实拍分量、揪出隐藏消费（茶位费/限时段），「值就冲，坑我帮你踩了」收尾；菜单原价对比真实拍摄留证"
+      },
+      "goodFor": [
+        "food"
+      ]
+    },
+    {
+      "id": "overnight_report",
+      "emoji": "🏨",
+      "name": {
+        "zh": "实住一晚报告",
+        "en": "Overnight Stay Report"
+      },
+      "tagline": {
+        "zh": "挂牌1200的房，399住了一晚",
+        "en": "A 1200-a-night room, slept in for 399"
+      },
+      "group": "lifestyle",
+      "styleType": "scenario",
+      "videoMode": "scene_demo",
+      "look": "warm_life",
+      "cameraPlan": {
+        "hook": "pov_walk",
+        "demo": "arc_quarter",
+        "product_reveal": "macro_glide",
+        "social_proof": "handheld_real",
+        "cta": "slow_push"
+      },
+      "compose": {
+        "captionPreset": "standard",
+        "bgm": "chill",
+        "bgmDuck": true
+      },
+      "scriptHint": {
+        "zh": "「挂牌1200的房团购卖399，我住了一晚」钩子，过夜全流程实测——隔音分贝、床垫软硬、遮光、早餐逐项打分，「套券随时退不过期，先囤后约」收尾；套券规则表述与商品一致"
+      }
+    },
+    {
+      "id": "open_kitchen",
+      "emoji": "👨‍🍳",
+      "name": {
+        "zh": "后厨亮灶直拍",
+        "en": "Open-Kitchen Cam"
+      },
+      "tagline": {
+        "zh": "后厨敢给你看的店，放心囤券",
+        "en": "A kitchen that dares to show itself is worth your voucher"
+      },
+      "group": "lifestyle",
+      "styleType": "scenario",
+      "videoMode": "scene_demo",
+      "look": "food_appetizing",
+      "cameraPlan": {
+        "hook": "macro_glide",
+        "demo": "whip_pan",
+        "product_reveal": "follow_track",
+        "social_proof": "focus_shift",
+        "cta": "slow_push"
+      },
+      "compose": {
+        "captionPreset": "standard",
+        "bgm": "upbeat",
+        "bgmDuck": true
+      },
+      "scriptHint": {
+        "zh": "前厅菜品诱人特写钩子，突然切到后厨明档——现切现炒、工位卫生、食材日期标签逐一扫过，「后厨敢给你看的店，团购券放心囤」收尾；后厨画面真实实拍"
+      },
+      "goodFor": [
+        "food"
+      ]
+    },
+    {
+      "id": "fpv_flythrough",
+      "emoji": "🛩️",
+      "name": {
+        "zh": "FPV穿梭一镜",
+        "en": "FPV Fly-Through"
+      },
+      "tagline": {
+        "zh": "从门头钻进去，一镜穿完全场",
+        "en": "Dive through the front door — one take through the whole space"
+      },
+      "group": "creative",
+      "styleType": "product_pov",
+      "videoMode": "scene_demo",
+      "look": "tech_cool",
+      "cameraPlan": {
+        "hook": "crash_push",
+        "demo": "follow_track",
+        "product_reveal": "whip_pan",
+        "cta": "crane_up"
+      },
+      "compose": {
+        "captionPreset": "bold",
+        "bgm": "energetic",
+        "bgmDuck": true
+      },
+      "scriptHint": {
+        "zh": "穿越机从门头钻入的失重感钩子，一镜穿梭货架/后厨/产线掠过处即卖点，冲出窗口拉高俯瞰收品牌标；高速连续位移+窄缝穿越的一镜语言，实拍需场地许可与飞行安全"
+      }
+    }
+  ]
+}

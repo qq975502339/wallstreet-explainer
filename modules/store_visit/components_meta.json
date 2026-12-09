@@ -1,0 +1,68 @@
+[
+  {
+    "id": "sv_storecard",
+    "name": "门店坐标与人均卡",
+    "module": "store_visit",
+    "group": "本地探店",
+    "use": "探店开场进门 3 秒内交待关键实用信息：店名、商圈/地铁位置、人均价格与排队情况",
+    "avoid": "人均价格必须与实际消费账单一致；如为商家合作/邀约请于角标如实注明",
+    "params": "img, shop, area, perCapita, hours, queue, disclosure",
+    "gifH": "../../modules/store_visit/gallery/sv_storecard.gif",
+    "gifV": "../../modules/store_visit/gallery/sv_storecard_v.gif"
+  },
+  {
+    "id": "sv_menucheck",
+    "name": "招牌实测打分单",
+    "module": "store_visit",
+    "group": "本地探店",
+    "use": "餐厅招牌菜、酒店隔音/床品/早餐、美业服务等 3–4 项逐条打分，红黑标签直观给出值不值",
+    "avoid": "严禁全篇无脑满分吹捧；每条点评给出 1 个真实味觉/体感细节",
+    "params": "img, title, items(name, price, score, verdict, warn)",
+    "gifH": "../../modules/store_visit/gallery/sv_menucheck.gif",
+    "gifV": "../../modules/store_visit/gallery/sv_menucheck_v.gif"
+  },
+  {
+    "id": "sv_dealaudit",
+    "name": "团购券价格验真卡",
+    "module": "store_visit",
+    "group": "本地探店",
+    "use": "核对“挂牌价 vs 团购实付价”值不值（如 99 元双人餐逐菜算账、399 元酒店套券验真）",
+    "avoid": "套券金额、菜品分量、是否随时退/节假日是否加价必须与团购详情页完全一致",
+    "params": "img, title, menuPrice, dealPrice, saveText, rules",
+    "gifH": "../../modules/store_visit/gallery/sv_dealaudit.gif",
+    "gifV": "../../modules/store_visit/gallery/sv_dealaudit_v.gif"
+  },
+  {
+    "id": "sv_kitchen",
+    "name": "后厨明档验真镜",
+    "module": "store_visit",
+    "group": "本地探店",
+    "use": "前厅切后厨明档、食材保质期标签、酒店床垫/隔音分贝等近景放大验真，一眼拉高信任感",
+    "avoid": "必须使用现场真实实拍画面，严禁用 AI 生成画面冒充真实后厨卫生与食材检验",
+    "params": "img, detailImg, title, checks, badge",
+    "gifH": "../../modules/store_visit/gallery/sv_kitchen.gif",
+    "gifV": "../../modules/store_visit/gallery/sv_kitchen_v.gif"
+  },
+  {
+    "id": "sv_store2home",
+    "name": "探店转同款对比卡",
+    "module": "store_visit",
+    "group": "本地探店",
+    "use": "先拍线下名店排队盛况，再转折切居家复刻/线上同款同框对比（探店切电商转化利器）",
+    "avoid": "线下排队与居家同款须为真实画面；如实说明口味/体验差异，不夸大“一模一样”",
+    "params": "storeImg, homeImg, storeLabel, homeLabel, storePrice, homePrice, title",
+    "gifH": "../../modules/store_visit/gallery/sv_store2home.gif",
+    "gifV": "../../modules/store_visit/gallery/sv_store2home_v.gif"
+  },
+  {
+    "id": "sv_cta",
+    "name": "防挡团购定位 CTA 卡",
+    "module": "store_visit",
+    "group": "本地探店",
+    "use": "探店片尾团购核销引导：自动避让抖音/小红书左下角 POI 门店定位锚点和右侧互动栏",
+    "avoid": "不要写虚假限时套话；如实标明套券有效期与退改规则",
+    "params": "img, shop, deal, tip",
+    "gifH": "../../modules/store_visit/gallery/sv_cta.gif",
+    "gifV": "../../modules/store_visit/gallery/sv_cta_v.gif"
+  }
+]

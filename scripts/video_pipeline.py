@@ -379,6 +379,42 @@ def merge_marks(film):
     return added
 
 
+def check_cut_continuity(video_path, fps=4, luma_thresh=42.0, chroma_thresh=28.0):
+    """只读检测相邻切点前后的亮度（Y）与色偏（R-B）剧烈跳变，防止镜头切换忽明忽暗。"""
+    import numpy as np
+    p = Path(video_path)
+    if not p.is_file():
+        return [finding('fail', f'切点连续性检查失败：视频不存在 {p}')], []
+    try:
+        r = subprocess.run(
+            [tool('ffmpeg'), '-nostdin', '-v', 'error', '-i', str(p),
+             '-vf', f'fps={fps},scale=96:54', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
+            capture_output=True, check=True,
+        )
+        raw = np.frombuffer(r.stdout, dtype=np.uint8)
+        n = len(raw) // (96 * 54 * 3)
+        if n < 2:
+            return [finding('pass', '切点连续性：视频帧数不足 2，跳过跳变检测')], []
+        frames = raw[:n * 96 * 54 * 3].reshape((n, 54, 96, 3)).astype(np.float32)
+        luma = 0.299 * frames[:, :, :, 0] + 0.587 * frames[:, :, :, 1] + 0.114 * frames[:, :, :, 2]
+        luma_mean = luma.mean(axis=(1, 2))
+        rb_bias = (frames[:, :, :, 0] - frames[:, :, :, 2]).mean(axis=(1, 2))
+        jumps = []
+        for i in range(1, n):
+            dl = float(abs(luma_mean[i] - luma_mean[i - 1]))
+            dc = float(abs(rb_bias[i] - rb_bias[i - 1]))
+            if dl >= luma_thresh or dc >= chroma_thresh:
+                t = round(i / float(fps), 2)
+                if not jumps or t - jumps[-1]['time'] > 0.4:
+                    jumps.append({'time': t, 'luma_delta': round(dl, 1), 'chroma_delta': round(dc, 1)})
+        if not jumps:
+            return [finding('pass', f'切点连续性良好（{fps}fps 采样 {n} 帧，无剧烈明暗或色温跳变）')], []
+        summary = '、'.join(f"{j['time']}s(Δ亮度{j['luma_delta']}/Δ色温{j['chroma_delta']})" for j in jumps[:8])
+        return [finding('review', f'检测到 {len(jumps)} 处明暗/色温突变切点：{summary}；请核查是否为刻意转场或需调光衔接')], jumps
+    except (OSError, subprocess.CalledProcessError, ValueError) as e:
+        return [finding('fail', f'切点连续性检查异常：{e}')], []
+
+
 # ---------- 报告 ----------
 def make_report(data, root):
     checks = {}
@@ -420,6 +456,7 @@ def main():
     q = sub.add_parser('marks'); q.add_argument('film')
     q = sub.add_parser('cover'); q.add_argument('video'); q.add_argument('output'); q.add_argument('--at', type=float, default=0); q.add_argument('--portrait', action='store_true')
     q = sub.add_parser('share'); q.add_argument('video'); q.add_argument('output'); q.add_argument('--height', type=int, default=720); q.add_argument('--crf', type=int, default=24)
+    q = sub.add_parser('cut-continuity'); q.add_argument('video'); q.add_argument('--fps', type=int, default=4); q.add_argument('--luma', type=float, default=42.0); q.add_argument('--chroma', type=float, default=28.0); q.add_argument('--json')
     args = p.parse_args()
     if args.cmd == 'init':
         film = Path(args.film).resolve(); film.mkdir(parents=True, exist_ok=True); out = film / 'production.json'
@@ -463,6 +500,12 @@ def main():
         return 1 if any(f['status'] == 'fail' for f in findings) else 0
     elif args.cmd == 'marks':
         added = merge_marks(Path(args.film)); print(f'自动标记 +{len(added)} 条进 production.json cuts：{added[:12]}'); return 0
+    elif args.cmd == 'cut-continuity':
+        findings, jumps = check_cut_continuity(Path(args.video), args.fps, args.luma, args.chroma)
+        if args.json:
+            jp = Path(args.json); jp.parent.mkdir(parents=True, exist_ok=True); write_json(jp, {'jumps': jumps, 'findings': findings})
+        for f in findings: print(f"**{f['status']}**：{f['message']}")
+        return 1 if any(f['status'] == 'fail' for f in findings) else 0
     elif args.cmd in ('cover', 'share'):
         src = Path(args.video).resolve(); out = Path(args.output).resolve()
         if not src.is_file(): raise ValueError(f'输入文件不存在：{src}')

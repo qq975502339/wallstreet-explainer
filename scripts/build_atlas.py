@@ -358,12 +358,40 @@ def build_html() -> str:
     sk_data = json.loads(sk_p.read_text(encoding='utf-8'))['skeletons'] if sk_p.is_file() else {}
     skeleton_items = list(sk_data.values())
 
+    def load_mod(mod_name: str) -> dict:
+        mdir = ROOT / 'modules' / mod_name
+        comps = json.loads((mdir / 'components_meta.json').read_text('utf-8-sig')) if (mdir / 'components_meta.json').is_file() else []
+        tpl_raw = json.loads((mdir / 'templates.json').read_text('utf-8-sig')).get('templates', []) if (mdir / 'templates.json').is_file() else []
+        cams = {x['id']: x['name']['zh'] for x in (json.loads((mdir / 'camera_presets.json').read_text('utf-8-sig')).get('presets', []) if (mdir / 'camera_presets.json').is_file() else [])}
+        looks = {x['id']: x['name']['zh'] for x in (json.loads((mdir / 'look_presets.json').read_text('utf-8-sig')).get('presets', []) if (mdir / 'look_presets.json').is_file() else [])}
+        tpls = []
+        for t in tpl_raw:
+            cam_zh = ' / '.join(f'{k}:{cams.get(v, v)}' for k, v in (t.get('cameraPlan') or {}).items())
+            tpls.append({
+                'id': t['id'],
+                'emoji': t.get('emoji', ''),
+                'name': (t.get('name') or {}).get('zh', t['id']),
+                'tagline': (t.get('tagline') or {}).get('zh', ''),
+                'group': t.get('group', ''),
+                'goodFor': t.get('goodFor') or [],
+                'styleType': t.get('styleType', ''),
+                'videoMode': t.get('videoMode', ''),
+                'look': looks.get(t.get('look', ''), t.get('look', '')),
+                'cam': cam_zh,
+                'hint': (t.get('scriptHint') or {}).get('zh', ''),
+            })
+        return {'components': comps, 'templates': tpls}
+
+    cm_mod = load_mod('commerce')
+    sv_mod = load_mod('store_visit')
+
     payload = {
         'skeletons': skeleton_items,
         'horiz': horiz_items,
         'vpro': vpro_items,
         'fx': FX_EFFECTS,
         'themes': theme_items,
+        'modules': {'commerce': cm_mod, 'store_visit': sv_mod},
         'props': [
             {
                 'id': x['id'],
@@ -507,6 +535,8 @@ main {{ padding: 22px 0; }}
       <button class="tab" data-tab="props">04 道具画风（{len(props)}）</button>
       <button class="tab" data-tab="fx">05 画面效果 fx（{len(FX_EFFECTS)}）</button>
       <button class="tab" data-tab="themes">06 皮肤骨架库（{len(theme_items)}）</button>
+      <button class="tab" data-tab="commerce">07 卖货模块（{len(cm_mod['components'])}组件·{len(cm_mod['templates'])}模板）</button>
+      <button class="tab" data-tab="store_visit">08 探店模块（{len(sv_mod['components'])}组件·{len(sv_mod['templates'])}模板）</button>
     </nav>
   </div>
 </header>
@@ -636,6 +666,46 @@ main {{ padding: 22px 0; }}
       <span><b>8 套原创骨架皮肤（S01–S08）</b>：全库 309 个组件共享同一套换肤引擎，在 <code>film.js</code> 开头写一句 <code>KIT.theme('S03')</code> 即可整片换装，支持传第二参数做混搭微调。</span>
     </div>
     <div class="grid" id="themes-grid"></div>
+  </section>
+
+  <section id="tab-commerce" class="panel">
+    <div class="banner-tip">
+      <span><b>独立模块 · 卖货带货（<code>modules/commerce/</code>）</b>：按需挂载 <code>--module commerce</code> 建片，与主仓库财经管线彻底隔离。内置 6 个实渲 GIF 卖货组件 + <b>{len(cm_mod['templates'])} 套原版卖货模板</b> + 4 评委口语审稿法 +《广告法》扫雷器 + Hook×CTA 变体矩阵。</span>
+      <div class="pills" id="cm-aspect-pills">
+        <button class="pill active" data-as="v">竖屏 9:16 GIF</button>
+        <button class="pill" data-as="h">横屏 16:9 GIF</button>
+      </div>
+    </div>
+    <h3 style="margin:8px 0 12px;color:var(--gold);font-size:15px">一、卖货专属动效组件（{len(cm_mod['components'])} 个实渲 GIF）</h3>
+    <div class="grid" id="cm-comp-grid"></div>
+    <h3 style="margin:26px 0 12px;color:var(--gold);font-size:15px">二、原版卖货成片模板库（{len(cm_mod['templates'])} 套 · 支持分组 / 品类 / 关键词秒筛）</h3>
+    <div class="toolbar">
+      <div class="pills" id="cm-tpl-groups"></div>
+      <div class="pills" id="cm-tpl-cats"></div>
+      <input class="search" id="cm-tpl-q" placeholder="搜索卖货模板名、卖点、分镜思路...">
+    </div>
+    <div id="cm-tpl-count" style="font-size:12px;color:var(--muted);margin-bottom:10px"></div>
+    <div class="grid" id="cm-tpl-grid"></div>
+    <div style="text-align:center;margin-top:16px"><button class="btn" id="cm-tpl-more" style="display:none;max-width:260px;margin:0 auto">加载更多模板</button></div>
+  </section>
+
+  <section id="tab-store_visit" class="panel">
+    <div class="banner-tip">
+      <span><b>独立模块 · 本地探店（<code>modules/store_visit/</code>）</b>：按需挂载 <code>--module store_visit</code> 建片，专为餐饮/酒店/团购/线下实测打造。内置 6 个实渲 GIF 探店组件 + <b>{len(sv_mod['templates'])} 套原版探店模板</b> + 探店 4 评委口语审稿法 + 探店真实性合规扫雷器。</span>
+      <div class="pills" id="sv-aspect-pills">
+        <button class="pill active" data-as="v">竖屏 9:16 GIF</button>
+        <button class="pill" data-as="h">横屏 16:9 GIF</button>
+      </div>
+    </div>
+    <h3 style="margin:8px 0 12px;color:var(--gold);font-size:15px">一、探店专属动效组件（{len(sv_mod['components'])} 个实渲 GIF）</h3>
+    <div class="grid" id="sv-comp-grid"></div>
+    <h3 style="margin:26px 0 12px;color:var(--gold);font-size:15px">二、原版探店成片模板库（{len(sv_mod['templates'])} 套）</h3>
+    <div class="toolbar">
+      <div class="pills" id="sv-tpl-groups"></div>
+      <input class="search" id="sv-tpl-q" placeholder="搜索探店模板名、后厨、团购、实住...">
+    </div>
+    <div id="sv-tpl-count" style="font-size:12px;color:var(--muted);margin-bottom:10px"></div>
+    <div class="grid" id="sv-tpl-grid"></div>
   </section>
 </main>
 
@@ -1086,6 +1156,142 @@ document.getElementById('btn-reset').addEventListener('click', () => {{
 initGroups('horiz-groups', DATA.horiz, 'horizGroup', renderHoriz);
 initGroups('vpro-groups', DATA.vpro, 'vproGroup', renderVpro);
 renderSkeletons(); renderHoriz(); renderVpro(); renderProps(); renderFx(); renderThemes(); updateUI();
+
+// ========== 独立模块 07 卖货 & 08 探店渲染与开工指令复制 ==========
+const MOD_GRP_ZH = {{ product_show:'商品展示', lifestyle:'生活种草', presenter:'真人讲解', story:'剧情叙事', promo:'促销转化', creative:'创意视觉' }};
+const MOD_CAT_ZH = {{ beauty:'美妆', food:'食品美食', home:'家居家电', fashion:'服饰', digital:'数码3C' }};
+const MOD_VM_ZH = {{ product_closeup:'商品特写', scene_demo:'生活实演', live_presenter:'真人口播', graphic_montage:'图文快剪' }};
+const modState = {{
+  commerce: {{ aspect:'v', group:'全部', cat:'全部', limit:48 }},
+  store_visit: {{ aspect:'v', group:'全部', cat:'全部', limit:60 }}
+}};
+
+function copyModPrompt(modName, tplId) {{
+  const mod = (DATA.modules || {{}})[modName];
+  if (!mod) return;
+  const t = (mod.templates || []).find(x => x.id === tplId);
+  if (!t) return;
+  const isCm = modName === 'commerce';
+  const lines = [
+    `请使用 wallstreet-explainer 的独立【${{isCm ? '卖货模块' : '探店模块'}}】制作一条短视频：`,
+    `- 建片按需挂载：node scripts/new_film.mjs out/my-${{modName}} --vertical --module ${{modName}}`,
+    `- 选用原版模板：${{t.id}}（${{t.name}} · ${{t.tagline}}）`,
+    `- 分镜与脚本要求：${{t.hint}}`,
+    `- 画面色调 / 运镜：Look=${{t.look}}${{t.cam ? '；运镜=' + t.cam : ''}}`,
+    `- 专属动效组件库：${{(mod.components || []).map(c => c.id).join(' / ')}}（配音前按需选用）`,
+    `- 审稿与合规流程：写完初稿先严格执行 modules/${{modName}}/script_judge.md 的 4 评委口语审稿，再运行 python modules/${{modName}}/${{isCm ? 'ad_check.py' : 'visit_check.py'}} 扫雷通过后再配音渲染。`,
+    `- 本地实拍优先：如我提供了手机实拍素材目录，请先用 scripts/local_media_pool.py 匹配本地素材填镜；成片后用 scripts/publish_pack.py 打包多平台规格与 SRT 字幕。`
+  ];
+  const txt = lines.join('\\n');
+  if (navigator.clipboard && navigator.clipboard.writeText) {{
+    navigator.clipboard.writeText(txt).then(() => toast('已复制【' + t.name + '】专属开工指令！')).catch(() => fallbackCopy(txt));
+  }} else fallbackCopy(txt);
+}}
+
+function renderModuleComps(modName, gridId) {{
+  const mod = (DATA.modules || {{}})[modName];
+  const el = document.getElementById(gridId);
+  if (!mod || !el) return;
+  const as = modState[modName].aspect;
+  el.innerHTML = (mod.components || []).map(c => {{
+    const src = as === 'v' ? c.gifV : c.gifH;
+    const on = state.picked.includes(c.id);
+    return `<article class="card ${{on ? 'picked' : ''}}">
+      <div class="thumb ${{as === 'v' ? 'vpro' : ''}}" onclick="openImg('${{src}}')">
+        <img src="${{src}}" alt="${{c.name}}" loading="lazy" decoding="async">
+        <span class="badge">${{c.group}}</span>
+        <span class="gif-tag">GIF</span>
+      </div>
+      <div class="body">
+        <div class="head"><span class="title">${{c.name}}</span><span class="code">${{c.id}}</span></div>
+        <div class="use">${{c.use}}</div>
+        <div class="avoid"><b>别用在：</b>${{c.avoid}}</div>
+        <div class="params">参数：${{c.params}}</div>
+        <div class="actions">
+          <button class="btn ${{on ? 'primary' : ''}}" onclick="togglePick('${{c.id}}');renderModuleComps('${{modName}}','${{gridId}}')">${{on ? '已加入购物车 ✓' : '+ 加入组件购物车'}}</button>
+        </div>
+      </div>
+    </article>`;
+  }}).join('');
+}}
+
+function renderModuleTpls(modName, prefix) {{
+  const mod = (DATA.modules || {{}})[modName];
+  if (!mod) return;
+  const st = modState[modName];
+  const q = (document.getElementById(prefix + '-tpl-q')?.value || '').trim().toLowerCase();
+  const filtered = (mod.templates || []).filter(t =>
+    (st.group === '全部' || t.group === st.group) &&
+    (st.cat === '全部' || (t.goodFor || []).includes(st.cat)) &&
+    (!q || (t.id + t.name + t.tagline + t.hint + t.look).toLowerCase().includes(q))
+  );
+  const cntEl = document.getElementById(prefix + '-tpl-count');
+  if (cntEl) cntEl.textContent = `当前匹配 ${{filtered.length}} / ${{(mod.templates || []).length}} 套原版模板`;
+  const slice = filtered.slice(0, st.limit);
+  document.getElementById(prefix + '-tpl-grid').innerHTML = slice.map(t => {{
+    const cats = (t.goodFor || []).length ? t.goodFor.map(k => MOD_CAT_ZH[k] || k).join(' · ') : '全品类通用';
+    return `<article class="card">
+      <div class="body">
+        <div class="head"><span class="title">${{t.emoji ? t.emoji + ' ' : ''}}${{t.name}}</span><span class="code">${{t.id}}</span></div>
+        <div class="use"><b>${{t.tagline}}</b></div>
+        <div class="use" style="font-size:12.5px;color:#b8c1d1">${{t.hint}}</div>
+        <div class="params">分组：${{MOD_GRP_ZH[t.group] || t.group}} · 形态：${{MOD_VM_ZH[t.videoMode] || t.videoMode}} · 品类：${{cats}}<br>色调：${{t.look}}${{t.cam ? ' · 运镜：' + t.cam : ''}}</div>
+        <div class="actions">
+          <button class="btn primary" onclick="copyModPrompt('${{modName}}','${{t.id}}')">用此模板 · 复制开工指令</button>
+        </div>
+      </div>
+    </article>`;
+  }}).join('');
+  const moreBtn = document.getElementById(prefix + '-tpl-more');
+  if (moreBtn) {{
+    if (filtered.length > st.limit) {{
+      moreBtn.style.display = 'inline-block';
+      moreBtn.textContent = `加载更多（剩余 ${{filtered.length - st.limit}} 套）`;
+    }} else moreBtn.style.display = 'none';
+  }}
+}}
+
+function initModUI(modName, prefix) {{
+  const mod = (DATA.modules || {{}})[modName];
+  if (!mod) return;
+  const gEl = document.getElementById(prefix + '-tpl-groups');
+  const gs = ['全部', ...new Set((mod.templates || []).map(x => x.group))];
+  if (gEl) {{
+    gEl.innerHTML = gs.map(g => `<button class="pill ${{g === '全部' ? 'active' : ''}}" data-g="${{g}}">${{g === '全部' ? '全部分组' : (MOD_GRP_ZH[g] || g)}}</button>`).join('');
+    gEl.addEventListener('click', e => {{
+      const b = e.target.closest('.pill'); if (!b) return;
+      modState[modName].group = b.dataset.g; modState[modName].limit = 48;
+      gEl.querySelectorAll('.pill').forEach(x => x.classList.toggle('active', x === b));
+      renderModuleTpls(modName, prefix);
+    }});
+  }}
+  const cEl = document.getElementById(prefix + '-tpl-cats');
+  if (cEl) {{
+    const cats = ['全部', 'beauty', 'food', 'home', 'fashion', 'digital'];
+    cEl.innerHTML = cats.map(c => `<button class="pill ${{c === '全部' ? 'active' : ''}}" data-c="${{c}}">${{c === '全部' ? '全部品类' : MOD_CAT_ZH[c]}}</button>`).join('');
+    cEl.addEventListener('click', e => {{
+      const b = e.target.closest('.pill'); if (!b) return;
+      modState[modName].cat = b.dataset.c; modState[modName].limit = 48;
+      cEl.querySelectorAll('.pill').forEach(x => x.classList.toggle('active', x === b));
+      renderModuleTpls(modName, prefix);
+    }});
+  }}
+  const asEl = document.getElementById(prefix + '-aspect-pills');
+  if (asEl) {{
+    asEl.addEventListener('click', e => {{
+      const b = e.target.closest('.pill'); if (!b) return;
+      modState[modName].aspect = b.dataset.as;
+      asEl.querySelectorAll('.pill').forEach(x => x.classList.toggle('active', x === b));
+      renderModuleComps(modName, prefix + '-comp-grid');
+    }});
+  }}
+  document.getElementById(prefix + '-tpl-q')?.addEventListener('input', () => {{ modState[modName].limit = 48; renderModuleTpls(modName, prefix); }});
+  document.getElementById(prefix + '-tpl-more')?.addEventListener('click', () => {{ modState[modName].limit += 60; renderModuleTpls(modName, prefix); }});
+  renderModuleComps(modName, prefix + '-comp-grid');
+  renderModuleTpls(modName, prefix);
+}}
+initModUI('commerce', 'cm');
+initModUI('store_visit', 'sv');
 </script>
 </body>
 </html>

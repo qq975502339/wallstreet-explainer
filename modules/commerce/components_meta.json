@@ -1,0 +1,68 @@
+[
+  {
+    "id": "cm_pricedrop",
+    "name": "价格直降卡",
+    "module": "commerce",
+    "group": "卖货转化",
+    "use": "带货报价高潮：原价划线划掉，促销到手价大字弹出并亮出折扣/立省角标，纯代码渲染零乱码",
+    "avoid": "严禁编造虚假划线原价；避免出现“全网最低价”等广告法违禁词",
+    "params": "img, title, orig, price, badge, sub, note",
+    "gifH": "../../modules/commerce/gallery/cm_pricedrop.gif",
+    "gifV": "../../modules/commerce/gallery/cm_pricedrop_v.gif"
+  },
+  {
+    "id": "cm_bullets",
+    "name": "硬核卖点胶囊卡",
+    "module": "commerce",
+    "group": "卖货转化",
+    "use": "展示商品 3–4 条可验证的量化核心参数（配料、续航、容量、质保），逐条按口播节拍亮出",
+    "avoid": "不要写空泛形容词（“超好用/顶级质感”），超过 4 条会太密看不清",
+    "params": "img, title, tag, items(label, val)",
+    "gifH": "../../modules/commerce/gallery/cm_bullets.gif",
+    "gifV": "../../modules/commerce/gallery/cm_bullets_v.gif"
+  },
+  {
+    "id": "cm_beforeafter",
+    "name": "前后实测对比卡",
+    "module": "commerce",
+    "group": "卖货转化",
+    "use": "展示使用前 vs 使用后，或旧款 vs 新款的直观实测反差，底部强制留出测试条件说明位",
+    "avoid": "严禁 P 图伪造使用效果；涉及护肤/清洁/性能测试须标明真实测试条件",
+    "params": "beforeImg, afterImg, beforeLabel, afterLabel, delta, title, note",
+    "gifH": "../../modules/commerce/gallery/cm_beforeafter.gif",
+    "gifV": "../../modules/commerce/gallery/cm_beforeafter_v.gif"
+  },
+  {
+    "id": "cm_countdown",
+    "name": "活动阶梯进度条",
+    "module": "commerce",
+    "group": "卖货转化",
+    "use": "展示大促档期、赠品库存档位或活动截止节点，带平滑充能动画",
+    "avoid": "严禁编造“最后3分钟/全网断货”等虚假紧迫信息，进度与节点必须真实可查",
+    "params": "img, label, timer, progress, sub, note",
+    "gifH": "../../modules/commerce/gallery/cm_countdown.gif",
+    "gifV": "../../modules/commerce/gallery/cm_countdown_v.gif"
+  },
+  {
+    "id": "cm_cta",
+    "name": "防挡小黄车 CTA 浮条",
+    "module": "commerce",
+    "group": "卖货转化",
+    "use": "收尾转化或中途软引导：自动避让抖音/视频号/小红书底部 300px 字幕区和右侧点赞栏",
+    "avoid": "文案别喊硬广口号（“不买后悔”），用自然口语（“同款放左下角了，刚需再看”）",
+    "params": "img, text, sub, badge",
+    "gifH": "../../modules/commerce/gallery/cm_cta.gif",
+    "gifV": "../../modules/commerce/gallery/cm_cta_v.gif"
+  },
+  {
+    "id": "cm_shopqr",
+    "name": "扫码下单收尾卡",
+    "module": "commerce",
+    "group": "卖货转化",
+    "use": "配合 modules/commerce/shop_qr.py 生成的二维码 PNG，放在横屏/私域/视频号收尾扫码直达",
+    "avoid": "二维码必须清晰可扫（不少于 220px）；抖音公域不鼓励站外导流二维码，按平台规则选用",
+    "params": "img, qrImg, title, price, tip, brand",
+    "gifH": "../../modules/commerce/gallery/cm_shopqr.gif",
+    "gifV": "../../modules/commerce/gallery/cm_shopqr_v.gif"
+  }
+]

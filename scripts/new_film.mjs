@@ -5,14 +5,27 @@
 //   node scripts/new_film.mjs <片子目录> --demo3    示例片三：本地新增场景各用一次（kit/demo3/）
 //   node scripts/new_film.mjs <片子目录> --vertical 竖屏新片（1080×1920）：starter-v/ 起步，场景查 kit/VERTICAL.md
 //   node scripts/new_film.mjs <片子目录> --demo-v   竖屏示例片：不带口播的竖屏场景各用一次（kit/demo-v/）
+//   node scripts/new_film.mjs <片子目录> --module commerce|store_visit  按需挂载独立业务模块（卖货 / 探店）
 //   node scripts/new_film.mjs <片子目录> --sync     老片子：只把 lib/ 和 assets/kit/ 更新到 skill 的最新版（film.js、素材不动）
 // 字体不拷：fonts/ 是指向字体目录的联接，联接建不了才拷。字体目录写在 scripts/local.json 的 fonts_dir（没写就用 skill 里的 fonts/）。
 import fs from 'node:fs'; import path from 'node:path'; import {fileURLToPath} from 'node:url';
 import {stub} from './timeline_stub.mjs';
 
 const SK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const args = process.argv.slice(2), dst = args.find(a => !a.startsWith('--')), DEMO2 = args.includes('--demo2'), DEMO3 = args.includes('--demo3'), DEMOV = args.includes('--demo-v'), VERT = DEMOV || args.includes('--vertical'), DEMO = DEMO2 || DEMO3 || DEMOV || args.includes('--demo'), SYNC = args.includes('--sync');
-if (!dst) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 8).join('\n')); process.exit(1); }
+const args = process.argv.slice(2);
+const modIdx = args.indexOf('--module');
+const MOD_RAW = modIdx >= 0 && modIdx + 1 < args.length ? args[modIdx + 1] : '';
+const MOD_REGISTRY = {
+  commerce: {css: 'modules/commerce/commerce.css', js: 'modules/commerce/commerce_kits.js', label: '卖货模块'},
+  store_visit: {css: 'modules/store_visit/store_visit.css', js: 'modules/store_visit/store_visit_kits.js', label: '探店模块'},
+};
+const CLI_MODS = MOD_RAW ? [...new Set(MOD_RAW.split(',').map(s => s.trim()).filter(Boolean))] : [];
+for (const m of CLI_MODS) {
+  if (!MOD_REGISTRY[m]) { console.error(`未知独立模块「${m}」，可选：${Object.keys(MOD_REGISTRY).join(' / ')}`); process.exit(1); }
+}
+const dst = args.find((a, i) => !a.startsWith('--') && !(modIdx >= 0 && i === modIdx + 1));
+const DEMO2 = args.includes('--demo2'), DEMO3 = args.includes('--demo3'), DEMOV = args.includes('--demo-v'), VERT = DEMOV || args.includes('--vertical'), DEMO = DEMO2 || DEMO3 || DEMOV || args.includes('--demo'), SYNC = args.includes('--sync');
+if (!dst) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 9).join('\n')); process.exit(1); }
 const D = path.resolve(dst);
 let local = {}; try { local = JSON.parse(fs.readFileSync(path.join(SK, 'scripts/local.json'), 'utf8')); } catch {}
 const FONTS = path.resolve(local.fonts_dir ?? path.join(SK, 'fonts'));
@@ -24,10 +37,33 @@ function copyLib() {
   for (const f of ['fabric.jpg', 'grain.png', 'worldmap.png', 'world110.json']) cp(path.join(SK, 'kit/assets', f), path.join(D, 'assets/kit', f));
   for (const f of fs.readdirSync(path.join(SK, 'kit/assets/ph'))) cp(path.join(SK, 'kit/assets/ph', f), path.join(D, 'assets/kit/ph', f));
 }
+
+function mountModules(mods) {
+  if (!mods.length) return;
+  const idxPath = path.join(D, 'index.html');
+  let html = fs.readFileSync(idxPath, 'utf8');
+  for (const m of mods) {
+    const info = MOD_REGISTRY[m];
+    if (!info) continue;
+    const cssBase = path.basename(info.css);
+    const jsBase = path.basename(info.js);
+    cp(path.join(SK, info.css), path.join(D, 'lib', cssBase));
+    cp(path.join(SK, info.js), path.join(D, 'lib', jsBase));
+    if (!html.includes(`lib/${cssBase}`)) {
+      html = html.replace('</head>', `<link rel="stylesheet" href="lib/${cssBase}">\n</head>`);
+    }
+    if (!html.includes(`lib/${jsBase}`)) {
+      html = html.replace('<script src="film.js"></script>', `<script src="lib/${jsBase}"></script>\n<script src="film.js"></script>`);
+    }
+  }
+  fs.writeFileSync(idxPath, html, 'utf8');
+  fs.writeFileSync(path.join(D, 'module.json'), JSON.stringify({modules: mods}, null, 2) + '\n', 'utf8');
+}
+
 function linkFonts() {
   const to = path.join(D, 'fonts');
-  try { fs.readdirSync(to); return; } catch {}          // 联接/目录健康 → 不动
-  try { fs.rmdirSync(to); } catch {}                    // 悬空联接（字体目录搬走后）：只拆联接不删目标
+  try { fs.readdirSync(to); return; } catch {}
+  try { fs.rmdirSync(to); } catch {}
   if (!fs.existsSync(FONTS)) { console.warn(`没找到字体目录 ${FONTS}：会退到系统字体（Noto Sans SC / 微软雅黑），样子不对。在 scripts/local.json 里写 fonts_dir，字体清单见 README`); return; }
   try { fs.symlinkSync(FONTS, to, 'junction'); }
   catch { fs.mkdirSync(to, {recursive: true}); for (const f of fs.readdirSync(FONTS)) if (/\.(ttf|otf|woff2?)$/i.test(f)) fs.copyFileSync(path.join(FONTS, f), path.join(to, f)); }
@@ -36,7 +72,11 @@ function linkFonts() {
 if (SYNC) {
   if (!fs.existsSync(path.join(D, 'index.html'))) { console.error(`${D} 不是片子目录（没有 index.html）`); process.exit(1); }
   copyLib(); linkFonts();
-  console.log(`已更新 ${D}\\lib 和 assets\\kit 到 skill 的最新版。先 --stills 看几帧，确认老镜头没有变样。`);
+  let savedMods = [];
+  try { savedMods = JSON.parse(fs.readFileSync(path.join(D, 'module.json'), 'utf8')).modules || []; } catch {}
+  const activeMods = [...new Set([...savedMods, ...CLI_MODS])];
+  mountModules(activeMods);
+  console.log(`已更新 ${D}\\lib 和 assets\\kit 到 skill 的最新版${activeMods.length ? `（含独立模块：${activeMods.join(', ')}）` : ''}。先 --stills 看几帧，确认老镜头没有变样。`);
   process.exit(0);
 }
 if (fs.existsSync(D) && fs.readdirSync(D).length) { console.error(`目标已存在且不是空的：${D}`); process.exit(1); }
@@ -46,13 +86,13 @@ cp(path.join(SK, ST, 'index.html'), path.join(D, 'index.html'));
 cp(path.join(SK, ST, 'film.css'), path.join(D, 'film.css'));
 cp(path.join(src, 'film.js'), path.join(D, 'film.js'));
 cp(path.join(src, 'script.json'), path.join(D, 'script.json'));
-copyLib(); linkFonts();
-for (const d of ['assets/img', 'assets/clips', 'assets/cut', 'voice', 'out']) fs.mkdirSync(path.join(D, d), {recursive: true});
+copyLib(); mountModules(CLI_MODS); linkFonts();
+for (const d of ['assets/img', 'assets/clips', 'assets/cut', 'assets/local', 'voice', 'out']) fs.mkdirSync(path.join(D, d), {recursive: true});
 fs.writeFileSync(path.join(D, 'assets/clips/counts.json'), '{}');
 const tl = stub(JSON.parse(fs.readFileSync(path.join(D, 'script.json'), 'utf8')));
 fs.writeFileSync(path.join(D, 'timeline.json'), JSON.stringify(tl, null, 1));
 const R = path.join(SK, 'scripts/render.mjs'), TS = path.join(SK, 'scripts/timeline_stub.mjs');
-console.log(`建好了：${D}（估出来的时间线 ${tl.duration} 秒，还没有配音）`);
+console.log(`建好了：${D}（估出来的时间线 ${tl.duration} 秒${CLI_MODS.length ? ` · 已挂载独立模块：${CLI_MODS.map(m => MOD_REGISTRY[m].label).join(' + ')}` : ''}）`);
 console.log('下一步：');
 const steps = DEMO ? [] : [
   `写 script.json（文案，一句一个 id，写法见 kit/README.md「文案 script.json」）`,
@@ -62,5 +102,7 @@ steps.push(`node "${R}" --dir "${D}" --check            查镜头表（几秒钟
   `node "${R}" --dir "${D}" --sheet            每镜三帧拼一张图（out/sheet.png），自己先看一遍`,
   `node "${R}" --dir "${D}" --video --h 720    渲 720p 预览（没声音${VERT ? '，竖屏出来是 720×1280' : ''}）`);
 steps.forEach((s, i) => console.log(`  ${i + 1}. ${s}`));
+if (CLI_MODS.includes('commerce')) console.log(`  卖货合规：python "${path.join(SK, 'modules/commerce/ad_check.py')}" "${D}" --strict`);
+if (CLI_MODS.includes('store_visit')) console.log(`  探店合规：python "${path.join(SK, 'modules/store_visit/visit_check.py')}" "${D}" --strict`);
 if (DEMO) console.log('  示例片的写法在 film.js，每个场景的参数见 ' + (VERT ? 'kit/VERTICAL.md' : 'kit/README.md'));
 console.log(`注意：fonts\\ 是指向字体目录的联接。删这个片子目录前先拆联接（只删联接，不删字体）：node -e "require('fs').rmdirSync(process.argv[1])" "${path.join(D, 'fonts')}"，再删目录。`);
