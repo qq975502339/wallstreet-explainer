@@ -108,7 +108,18 @@ def build_ytdlp_cmd(url: str, out_tpl: str, ytdlp_bin: Optional[str] = None) -> 
 
 
 def download_video(url: str, dst_dir: Path) -> Path:
-    """用本机 yt-dlp 下载对标视频（仅用于参数逆推分析，不进成品库）。"""
+    """下载对标视频（仅用于参数逆推分析，不进成品库）。
+    严格策略：bin/yt-dlp/ 存在时优先用本机 yt-dlp；仅当 bin/ 下无 yt-dlp 时，对 B站/YouTube 自动走云端 API。
+    """
+    import time
+    from tikhub_download import detect_platform, download_via_tikhub, has_bundled_ytdlp
+
+    if not has_bundled_ytdlp():
+        if detect_platform(url):
+            out_mp4 = dst_dir / f"ref_{int(time.time())}.mp4"
+            return download_via_tikhub(url, out_mp4)
+        raise RuntimeError("未检测到 bin/yt-dlp/，且云端下载通道仅支持 B站 与 YouTube 链接")
+
     out_tpl = str(dst_dir / "ref_%(id)s.%(ext)s")
     cmd = build_ytdlp_cmd(url, out_tpl)
     r = subprocess.run(cmd, capture_output=True, text=True)

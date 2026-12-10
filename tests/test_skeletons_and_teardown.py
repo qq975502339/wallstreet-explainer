@@ -134,7 +134,7 @@ def test_teardown_skeleton_analyze_merge_promote_remove(tmp_path):
 
 def test_atlas_contains_skeleton_library_3q_and_whitelist():
     atlas = (KIT / "gallery" / "atlas.html").read_text(encoding="utf-8")
-    assert "00 骨架参数库（4）" in atlas
+    assert "骨架参数库（4）" in atlas
     assert "三问自动推荐骨架" in atlas
     assert "viewSkeletonComponents" in atlas
     assert "skAllows" in atlas

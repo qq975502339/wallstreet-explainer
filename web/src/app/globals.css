@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #121417;
+  --surface: #181b20;
+  --surface-2: #21252d;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --ink: #eceef2;
+  --muted: #8b93a2;
+  --brass: #d4a64a;
+  --brass-soft: rgba(212, 166, 74, 0.14);
+  --brass-ink: #121417;
+  --danger: #e07070;
+  --danger-soft: rgba(224, 112, 112, 0.12);
+  --ok: #59b980;
+  --ok-soft: rgba(89, 185, 128, 0.13);
+  --media-bg: #0b0d10;
+}
+
+[data-ui="light"] {
+  --bg: #f5f5f2;
+  --surface: #ffffff;
+  --surface-2: #ecece8;
+  --line: rgba(23, 25, 28, 0.09);
+  --line-strong: rgba(23, 25, 28, 0.18);
+  --ink: #17191c;
+  --muted: #626975;
+  --brass: #9f7118;
+  --brass-soft: rgba(159, 113, 24, 0.12);
+  --brass-ink: #ffffff;
+  --danger: #b83b3b;
+  --danger-soft: rgba(184, 59, 59, 0.09);
+  --ok: #257a4b;
+  --ok-soft: rgba(37, 122, 75, 0.1);
+  --media-bg: #14161a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "MiSans", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 4px;
+}

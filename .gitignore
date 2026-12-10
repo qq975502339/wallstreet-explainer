@@ -23,3 +23,14 @@ debug.log
 
 # 本地下载的商用字体文件（由 scripts/fonts.py install 自动拉取，不入库）
 /fonts/
+
+# 本地 Web 制片台运行数据与 Next.js 构建产物（含用户本地密钥、工程与成片）
+studio_data/
+web/node_modules/
+web/.next/
+web/out/
+
+# 便携 yt-dlp 二进制与个人站点登录 Cookies（本地打包随目录带走，绝不提交到 Git）
+bin/yt-dlp/*.exe
+bin/yt-dlp/*cookies*.txt
+bin/yt-dlp/*.cookie*

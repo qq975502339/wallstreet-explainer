@@ -101,6 +101,6 @@ def test_cut_continuity_detects_abrupt_luma_jump(tmp_path):
 
 def test_atlas_has_independent_tabs_07_and_08_offline():
     html = (ROOT / 'kit' / 'gallery' / 'atlas.html').read_text('utf-8')
-    assert '07 卖货模块（6组件·375模板）' in html
-    assert '08 探店模块（6组件·16模板）' in html
+    assert '卖货模块（6 组件 · 375 模板）' in html
+    assert '探店模块（6 组件 · 16 模板）' in html
     assert 'https://' not in html and 'http://' not in html

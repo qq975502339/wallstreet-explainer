@@ -38,10 +38,17 @@ function stepTimes(c,items,t0,t1,pad=.18){
 const META={};
 function reg(id,meta,makeFn){
  META[id]={id,horizOnly:false,...meta};
+ const autoHelp={...(meta.help??{})};
+ for(const k of String(meta.params||'').split(',').map(s=>s.replace(/\(.*$/,'').trim()).filter(Boolean)){
+  if(!(k in autoHelp))autoHelp[k]=k;
+ }
+ for(const k of Object.keys(meta.demo||{})){
+  if(!(k in autoHelp))autoHelp[k]=k;
+ }
  K.scene(id,{
   says:meta.use,
   vert:!meta.horizOnly,
-  help:meta.help??{},
+  help:autoHelp,
   defaults:meta.defaults??{},
   check(p,c){
    if(meta.horizOnly&&isVert()){

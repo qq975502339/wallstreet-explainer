@@ -63,9 +63,9 @@ def test_starters_and_new_film_include_extensions():
 
 def test_atlas_contains_173_horiz_and_136_vert():
     html_text = (KIT / 'gallery' / 'atlas.html').read_text(encoding='utf-8')
-    assert '02 横屏场景（173）' in html_text
-    assert '03 竖屏场景（136）' in html_text
-    assert '05 画面效果 fx（6）' in html_text
+    assert '横屏场景（173）' in html_text
+    assert '竖屏场景（136）' in html_text
+    assert '画面效果 fx（6）' in html_text
     assert 'https://' not in html_text and 'http://' not in html_text
 
 

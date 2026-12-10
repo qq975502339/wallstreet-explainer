@@ -5,7 +5,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "setup": "npx playwright install chromium"
+    "setup": "npx playwright install chromium",
+    "studio": "pnpm --dir web start",
+    "studio:dev": "pnpm --dir web dev",
+    "studio:build": "pnpm --dir web build"
   },
   "dependencies": {
     "playwright": "^1.58.2"

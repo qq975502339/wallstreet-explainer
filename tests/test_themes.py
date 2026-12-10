@@ -82,6 +82,6 @@ def test_starters_new_film_and_atlas_wire_themes():
         assert "theme.css" in txt and "theme.js" in txt, f"{rel} 未接入 theme.css / theme.js"
 
     atlas = (KIT / "gallery" / "atlas.html").read_text(encoding="utf-8")
-    assert "06 皮肤骨架库（8）" in atlas
+    assert "皮肤骨架库（8）" in atlas
     assert "themes/S03.jpg" in atlas
     assert "https://" not in atlas and "http://" not in atlas

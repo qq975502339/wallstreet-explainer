@@ -1,0 +1,1230 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WALLSTREET STUDIO — 导演视觉制片台</title>
+<style>
+:root {
+  --bg: #121417;
+  --surface: #181b20;
+  --surface-2: #21252d;
+  --line: rgba(255,255,255,.08);
+  --line-strong: rgba(255,255,255,.15);
+  --ink: #eceef2;
+  --muted: #8b93a2;
+  --brass: #d4a64a;
+  --brass-soft: rgba(212,166,74,.14);
+  --brass-ink: #121417;
+  --danger: #d96b6b;
+  --danger-soft: rgba(217,107,107,.12);
+  --ok: #59b980;
+  --media-bg: #0b0d10;
+  --rail-w: 244px;
+}
+[data-ui="light"] {
+  --bg: #f5f5f2;
+  --surface: #ffffff;
+  --surface-2: #ecece8;
+  --line: rgba(23,25,28,.09);
+  --line-strong: rgba(23,25,28,.18);
+  --ink: #17191c;
+  --muted: #626975;
+  --brass: #9f7118;
+  --brass-soft: rgba(159,113,24,.12);
+  --brass-ink: #ffffff;
+  --danger: #b83b3b;
+  --danger-soft: rgba(184,60,60,.09);
+  --ok: #257a4b;
+  --media-bg: #14161a;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; height: 100%;
+  background: var(--bg); color: var(--ink);
+  font: 14px/1.6 "MiSans", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--brass); outline-offset: 2px;
+}
+code {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12px;
+}
+
+/* 三区工作室骨架 */
+.shell { display: flex; min-height: 100vh; }
+
+/* 左侧工作室导航栏 */
+.rail {
+  position: fixed; left: 0; top: 0; bottom: 0; width: var(--rail-w); z-index: 30;
+  background: var(--surface); border-right: 1px solid var(--line);
+  display: flex; flex-direction: column;
+}
+.rail-head {
+  padding: 20px 18px 16px; border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.brand-name { font-size: 13.5px; font-weight: 700; letter-spacing: .06em; }
+.brand-sub { font-size: 11.5px; color: var(--muted); margin-top: 3px; letter-spacing: .02em; }
+.ui-toggle {
+  border: 1px solid var(--line-strong); background: transparent; color: var(--muted);
+  padding: 4px 9px; border-radius: 5px; font-size: 12px; cursor: pointer; flex-shrink: 0;
+}
+.ui-toggle:hover { color: var(--ink); background: var(--surface-2); }
+
+.rail-nav { flex: 1; overflow-y: auto; padding: 16px 10px; display: flex; flex-direction: column; gap: 20px; }
+.nav-group-label {
+  padding: 0 10px 7px; font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: .06em;
+}
+.nav-item {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; border: 0; background: transparent; color: var(--muted);
+  border-radius: 6px; cursor: pointer; text-align: left; font-size: 13.5px; font-weight: 500;
+}
+.nav-item:hover { background: var(--surface-2); color: var(--ink); }
+.nav-item.active { background: var(--brass-soft); color: var(--brass); font-weight: 600; }
+.nav-cnt { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.nav-item.active .nav-cnt { color: var(--brass); }
+
+.rail-foot {
+  padding: 14px; border-top: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.cart-trigger {
+  width: 100%; display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 11px; border: 1px solid var(--line-strong); background: var(--surface-2);
+  border-radius: 6px; cursor: pointer; font-size: 13px; color: var(--ink);
+}
+.cart-trigger:hover { border-color: var(--brass); }
+.cart-badge {
+  min-width: 22px; height: 20px; padding: 0 6px; border-radius: 999px;
+  background: var(--brass); color: var(--brass-ink); font-size: 12px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.btn-primary {
+  width: 100%; border: 0; background: var(--brass); color: var(--brass-ink);
+  padding: 9px 12px; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.btn-primary:hover { filter: brightness(1.06); }
+.btn-quiet {
+  border: 1px solid var(--line-strong); background: transparent; color: var(--ink);
+  padding: 7px 12px; border-radius: 6px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.btn-quiet:hover { background: var(--surface-2); }
+.btn-quiet.on { border-color: var(--brass); color: var(--brass); background: var(--brass-soft); }
+
+/* 中央灯箱画布 */
+.stage {
+  margin-left: var(--rail-w); flex: 1; min-width: 0;
+  padding: 28px 36px 64px;
+}
+.mobile-bar {
+  display: none; position: sticky; top: 0; z-index: 25;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+  padding: 10px 16px; align-items: center; justify-content: space-between;
+}
+.panel { display: none; max-width: 1440px; margin: 0 auto; }
+.panel.active { display: block; }
+
+.page-head {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+  padding-bottom: 18px; border-bottom: 1px solid var(--line); margin-bottom: 20px;
+}
+.page-title { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+.page-desc { margin: 5px 0 0; font-size: 13.5px; color: var(--muted); max-width: 72ch; }
+
+.controls {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.filters { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  border: 1px solid var(--line); background: transparent; color: var(--muted);
+  padding: 5px 11px; border-radius: 5px; font-size: 12.5px; cursor: pointer;
+}
+.chip:hover { color: var(--ink); border-color: var(--line-strong); }
+.chip.active { background: var(--surface-2); color: var(--ink); border-color: var(--brass); font-weight: 600; }
+
+.search-input {
+  width: 260px; max-width: 100%; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line-strong); border-radius: 6px; padding: 7px 12px; font-size: 13px;
+}
+.search-input:focus { border-color: var(--brass); outline: none; }
+
+.filter-banner {
+  display: none; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 10px 14px; margin-bottom: 18px; border-radius: 6px;
+  background: var(--brass-soft); border: 1px solid var(--brass); font-size: 13px;
+}
+
+/* 胶片联系表网格（减法美学：去厚卡片壳，画面为主） */
+.contact-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)); gap: 24px 18px;
+}
+.contact-grid.vert {
+  grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 24px 16px;
+}
+.contact-grid.mod-strip {
+  grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 16px;
+}
+.contact-grid.vert.mod-strip {
+  grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px 14px;
+}
+@media (max-width: 1220px) {
+  .contact-grid.vert.mod-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  .contact-grid.mod-strip { grid-template-columns: 1fr; }
+  .contact-grid.vert.mod-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.shot-cell { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.shot-frame {
+  position: relative; aspect-ratio: 16/9; background: var(--media-bg);
+  border-radius: 4px; overflow: hidden; cursor: pointer;
+  border: 1px solid var(--line);
+}
+.shot-frame.v { aspect-ratio: 270/394; }
+.shot-frame.prop {
+  aspect-ratio: 4/3; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: #1b1f28;
+}
+.shot-frame.prop.light-only { background: #edeae1; }
+.shot-cell.picked .shot-frame { border-color: var(--brass); box-shadow: 0 0 0 1px var(--brass); }
+.shot-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.shot-frame.v img { object-fit: contain; }
+.shot-frame.prop img { object-fit: contain; max-width: 100%; max-height: 100%; }
+
+.shot-meta { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.shot-name { font-size: 13.5px; font-weight: 600; color: var(--ink); cursor: pointer; line-height: 1.35; }
+.shot-name:hover { color: var(--brass); }
+.shot-sub { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.pick-dot {
+  flex: 0 0 auto; width: 28px; height: 28px; border-radius: 5px;
+  border: 1px solid var(--line-strong); background: transparent; color: var(--muted);
+  cursor: pointer; font-size: 15px; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+}
+.pick-dot:hover { border-color: var(--brass); color: var(--ink); }
+.pick-dot.on { background: var(--brass); border-color: var(--brass); color: var(--brass-ink); font-weight: 700; font-size: 13px; }
+
+/* 骨架导演宪法布局（双栏宽幅规格表） */
+.sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); gap: 20px; }
+.sk-sheet {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  overflow: hidden; display: flex; flex-direction: column;
+}
+.sk-sheet.picked { border-color: var(--brass); }
+.sk-top { display: grid; grid-template-columns: 230px 1fr; border-bottom: 1px solid var(--line); }
+.sk-preview {
+  background: var(--media-bg); cursor: pointer; height: 158px;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.sk-preview img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.sk-head { padding: 16px 18px; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+.sk-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.sk-title { font-size: 16px; font-weight: 700; }
+.sk-id { color: var(--brass); font-weight: 700; }
+.sk-spec { padding: 14px 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; font-size: 12.5px; }
+.sk-spec h4 { margin: 0 0 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.sk-lock { color: var(--danger); line-height: 1.55; }
+.sk-swap { color: var(--ink); line-height: 1.55; }
+.sk-foot { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.sk-rhythm { font-size: 12px; color: var(--muted); }
+.sk-btns { display: flex; gap: 8px; }
+
+/* 快速开工单双栏工作台 */
+.brief-layout { display: grid; grid-template-columns: 1.15fr 1fr; gap: 24px; align-items: start; }
+.brief-box { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 20px; }
+.brief-box h3 { margin: 0 0 16px; font-size: 15px; font-weight: 700; }
+.field { margin-bottom: 16px; }
+.field label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 7px; }
+.field input[type="text"], .field textarea {
+  width: 100%; background: var(--bg); color: var(--ink); border: 1px solid var(--line-strong);
+  border-radius: 5px; padding: 8px 11px; font-size: 13.5px;
+}
+.choice-row { display: flex; gap: 7px; flex-wrap: wrap; }
+.choice {
+  padding: 6px 12px; border-radius: 5px; border: 1px solid var(--line-strong);
+  background: transparent; color: var(--muted); cursor: pointer; font-size: 13px;
+}
+.choice:hover { color: var(--ink); }
+.choice.active { background: var(--brass); color: var(--brass-ink); border-color: var(--brass); font-weight: 600; }
+.rec-strip {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 14px; border-radius: 6px; border: 1px solid var(--brass); background: var(--brass-soft);
+  font-size: 13px;
+}
+.check-line { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; font-size: 13px; cursor: pointer; color: var(--ink); }
+.prompt-pre {
+  background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 14px;
+  font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.65;
+  white-space: pre-wrap; max-height: 360px; overflow: auto; color: var(--ink);
+}
+
+/* 391 商业模板高密度目录表（取代沉重卡片堆叠） */
+.section-divider {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin: 34px 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line);
+}
+.section-divider h3 { margin: 0; font-size: 16px; font-weight: 700; }
+.tpl-ledger {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
+  border-top: 1px solid var(--line);
+}
+.tpl-row {
+  padding: 15px 16px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.tpl-row:hover { background: var(--surface); }
+.tpl-row-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tpl-row-title { font-size: 14.5px; font-weight: 700; color: var(--ink); }
+.tpl-row-pitch { font-size: 13px; color: var(--ink); }
+.tpl-row-hint { font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+.tpl-row-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; flex-wrap: wrap; }
+.tpl-tags { font-size: 12px; color: var(--muted); }
+
+/* 实时 fx 演示舞台 */
+.fx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 22px; }
+.fx-item { display: flex; flex-direction: column; gap: 10px; }
+.fx-stage { position: relative; aspect-ratio: 16/9; background: var(--media-bg); border-radius: 4px; overflow: hidden; border: 1px solid var(--line); }
+.fx-stage .fx-img { width: 100%; height: 100%; object-fit: cover; display: block; transition: filter .6s ease, transform .6s ease; }
+.fx-stage.fx-off .fx-img { filter: none !important; transform: none !important; animation: none !important; }
+.fx-stage.fx-off .fx-over { opacity: 0 !important; animation: none !important; }
+.fx-over { position: absolute; inset: 0; pointer-events: none; }
+.fx-tag { position: absolute; right: 10px; top: 10px; z-index: 6; font-size: 11px; padding: 2px 8px; border-radius: 4px; background: rgba(12,14,18,.82); color: #8be2aa; }
+.fx-stage.fx-off .fx-tag { color: var(--muted); }
+@keyframes fxFocus { 0%, 15% { filter: blur(11px); transform: scale(1.06); } 48%, 88% { filter: blur(0px); transform: scale(1); } 100% { filter: blur(11px); transform: scale(1.06); } }
+@keyframes fxBw { 0%, 15% { filter: saturate(1) contrast(1); } 48%, 85% { filter: saturate(0) contrast(1.1); } 100% { filter: saturate(1) contrast(1); } }
+@keyframes fxSpot { 0%, 12% { opacity: 0; } 35%, 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes fxGlass { 0%, 12% { opacity: 0; transform: translate(-50%,-46%) scale(.96); } 35%, 85% { opacity: 1; transform: translate(-50%,-50%) scale(1); } 100% { opacity: 0; transform: translate(-50%,-46%) scale(.96); } }
+@keyframes fxFrameDraw { 0%, 10% { stroke-dashoffset: 1; } 48%, 88% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 1; } }
+@keyframes fxSweepRun { 0%, 18% { transform: translateX(-80%) skewX(-24deg); opacity: 0; } 32% { opacity: 1; } 68% { transform: translateX(130%) skewX(-24deg); opacity: 0; } 100% { transform: translateX(130%) skewX(-24deg); opacity: 0; } }
+.fx-focus-pull .fx-img { animation: fxFocus 3.4s ease-in-out infinite; }
+.fx-bw .fx-img { animation: fxBw 3.6s ease-in-out infinite; }
+.fx-spotlight .fx-spot-mask { background: radial-gradient(circle 78px at 52% 46%, rgba(0,0,0,0) 0%, rgba(0,0,0,0) 56%, rgba(4,6,10,.78) 100%); animation: fxSpot 3.6s ease-in-out infinite; }
+.fx-glass .fx-glass-card { position: absolute; left: 50%; top: 50%; width: 72%; height: 54%; border-radius: 8px; background: rgba(16,20,28,.54); backdrop-filter: blur(10px); border: 1px solid rgba(212,166,74,.48); display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 15px; animation: fxGlass 3.6s ease-in-out infinite; }
+.fx-glass .fx-glass-card small { font-size: 11px; color: var(--brass); font-weight: 500; margin-bottom: 4px; }
+.fx-frame svg rect { stroke: #d4a64a; stroke-width: 2.5; fill: none; stroke-dasharray: 1 1; animation: fxFrameDraw 3.6s ease-in-out infinite; }
+.fx-sweep .fx-sweep-bar { position: absolute; inset: -25%; background: linear-gradient(90deg, rgba(232,207,134,0) 36%, rgba(232,207,134,.55) 50%, rgba(232,207,134,0) 64%); animation: fxSweepRun 2.8s ease-in-out infinite; }
+
+/* 右侧详情与清单抽屉（按需滑出） */
+.drawer-mask {
+  position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.48);
+  opacity: 0; pointer-events: none; transition: opacity .18s ease;
+}
+.drawer-mask.open { opacity: 1; pointer-events: auto; }
+.drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; width: 430px; max-width: 94vw; z-index: 70;
+  background: var(--surface); border-left: 1px solid var(--line-strong);
+  transform: translateX(100%); transition: transform .22s cubic-bezier(.22,1,.36,1);
+  display: flex; flex-direction: column;
+}
+.drawer.open { transform: translateX(0); }
+.drawer-head {
+  padding: 18px 20px; border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.drawer-title { font-size: 16px; font-weight: 700; margin: 0; }
+.drawer-body { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.drawer-media { width: 100%; border-radius: 4px; background: var(--media-bg); border: 1px solid var(--line); overflow: hidden; }
+.drawer-media img { width: 100%; max-height: 440px; object-fit: contain; display: block; margin: 0 auto; }
+.drawer-avoid {
+  padding: 12px 14px; border-radius: 5px; background: var(--danger-soft);
+  border-left: 3px solid var(--danger); color: var(--danger); font-size: 13px; line-height: 1.6;
+}
+.drawer-kv { font-size: 13px; color: var(--muted); }
+.drawer-kv b { color: var(--ink); font-weight: 600; }
+.drawer-foot { padding: 16px 20px; border-top: 1px solid var(--line); display: flex; gap: 10px; }
+.cart-chip-list { display: flex; flex-wrap: wrap; gap: 7px; }
+.cart-chip {
+  padding: 4px 10px; border-radius: 5px; font-size: 12.5px; cursor: pointer;
+  background: var(--brass-soft); color: var(--brass); border: 1px solid var(--brass);
+}
+.cart-chip:hover { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
+
+.toast {
+  position: fixed; right: 24px; bottom: 24px; z-index: 90;
+  background: var(--ink); color: var(--bg); font-weight: 600; font-size: 13px;
+  padding: 10px 16px; border-radius: 6px; display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer, .drawer-mask { transition: none; }
+}
+@media (max-width: 960px) {
+  .mobile-bar { display: flex; }
+  .rail { transform: translateX(-100%); transition: transform .2s ease; }
+  .rail.open { transform: translateX(0); }
+  .stage { margin-left: 0; padding: 18px 16px 48px; }
+  .brief-layout, .sk-grid, .sk-top, .tpl-ledger { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="mobile-bar">
+  <button class="btn-quiet" onclick="document.querySelector('.rail').classList.toggle('open')">导航</button>
+  <strong style="font-size:13.5px;letter-spacing:.05em">WALLSTREET STUDIO</strong>
+  <button class="btn-quiet" onclick="openCartDrawer()">选片匣 (<span id="m-cnt">0</span>)</button>
+</div>
+
+<div class="shell">
+  <aside class="rail" aria-label="制片导航">
+    <div class="rail-head">
+      <div>
+        <div class="brand-name">WALLSTREET STUDIO</div>
+        <div class="brand-sub">导演视觉制片台 · 离线版</div>
+      </div>
+      <button class="ui-toggle" id="btn-ui-mode" title="切换暗室 / 白昼看片台">白昼</button>
+    </div>
+
+    <nav class="rail-nav">
+      <div>
+        <div class="nav-group-label">制片策划</div>
+        <button class="nav-item active" data-tab="skeletons"><span>导演宪法库</span><span class="nav-cnt">__CNT_SK__</span></button>
+        <button class="nav-item" data-tab="brief"><span>智能立项单</span><span class="nav-cnt">3 步</span></button>
+      </div>
+      <div>
+        <div class="nav-group-label">核心视效资产</div>
+        <button class="nav-item" data-tab="horiz"><span>宽银幕镜库</span><span class="nav-cnt">__CNT_HORIZ__</span></button>
+        <button class="nav-item" data-tab="vpro"><span>竖屏精装镜</span><span class="nav-cnt">__CNT_VPRO__</span></button>
+        <button class="nav-item" data-tab="themes"><span>视觉主题库</span><span class="nav-cnt">__CNT_THEMES__</span></button>
+        <button class="nav-item" data-tab="props"><span>美术道具志</span><span class="nav-cnt">__CNT_PROPS__</span></button>
+        <button class="nav-item" data-tab="fx"><span>光学滤镜 FX</span><span class="nav-cnt">__CNT_FX__</span></button>
+      </div>
+      <div>
+        <div class="nav-group-label">商业制片引擎</div>
+        <button class="nav-item" data-tab="commerce"><span>商业带货工坊</span><span class="nav-cnt">__CNT_CM_COMP__ / __CNT_CM_TPL__</span></button>
+        <button class="nav-item" data-tab="store_visit"><span>实体探访工坊</span><span class="nav-cnt">__CNT_SV_COMP__ / __CNT_SV_TPL__</span></button>
+      </div>
+    </nav>
+
+    <div class="rail-foot">
+      <button class="cart-trigger" onclick="openCartDrawer()">
+        <span>导演选片匣</span>
+        <span class="cart-badge" id="rail-cart-cnt">0</span>
+      </button>
+      <button class="btn-primary" id="btn-copy-cart">导出 AI 制片指令</button>
+    </div>
+  </aside>
+
+  <main class="stage">
+    <!-- 骨架参数库 -->
+    <section id="tab-skeletons" class="panel active">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">骨架参数库（__CNT_SK__）</h1>
+          <p class="page-desc">每套导演宪法锁定画幅、切镜节奏、默认皮肤与允许/禁区组件白名单。新大 V 参考片可用 <code>teardown_skeleton.py</code> 逆推入候选区，实片过检后转正。</p>
+        </div>
+      </div>
+      <div class="sk-grid" id="skeletons-grid"></div>
+    </section>
+
+    <!-- 快速开工单 -->
+    <section id="tab-brief" class="panel">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">快速开工单</h1>
+          <p class="page-desc">三问定下画幅、出镜与题材，自动推荐匹配骨架并实时生成完整开工指令。</p>
+        </div>
+      </div>
+      <div class="brief-layout">
+        <div class="brief-box">
+          <h3>定基本规格</h3>
+          <div class="field">
+            <label>画幅</label>
+            <div class="choice-row" data-key="aspect">
+              <button class="choice active" data-val="横屏 16:9（B站 / YouTube）">横屏 16:9</button>
+              <button class="choice" data-val="竖屏 9:16（小红书 / 抖音 / 视频号，默认 vpro）">竖屏 9:16</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>出镜模式</label>
+            <div class="choice-row" data-key="mode">
+              <button class="choice active" data-val="无人动效包装（配音 + 新闻实拍 + 当事人抠像）">无人包装</button>
+              <button class="choice" data-val="真人口播出镜（提供实拍口播，跑 host.js / vpro 管线）">真人口播</button>
+              <button class="choice" data-val="数字主持人出镜（圆窗 Vidu / 大画幅 H3，依法标 AI 生成）">数字主持人</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>主攻题材</label>
+            <div class="choice-row" data-key="topicCat">
+              <button class="choice active" data-val="财经">财经</button>
+              <button class="choice" data-val="宏观">宏观</button>
+              <button class="choice" data-val="商业">商业</button>
+              <button class="choice" data-val="科技">科技</button>
+              <button class="choice" data-val="故事">故事</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>目标时长</label>
+            <div class="choice-row" data-key="length">
+              <button class="choice active" data-val="30–90 秒快节奏短片">30–90 秒</button>
+              <button class="choice" data-val="1.5–3 分钟标准短片">1.5–3 分钟</button>
+              <button class="choice" data-val="5–10 分钟深度中长片（启用 brief.md + 目录 + 反方证据 C01）">5–10 分钟长片</button>
+            </div>
+          </div>
+          <div class="field">
+            <label>三问自动推荐骨架</label>
+            <div id="sk-rec-box" class="rec-strip"></div>
+          </div>
+          <div class="field">
+            <label>本期选题或想讲清的核心问题</label>
+            <input type="text" id="f-topic" placeholder="例如：为什么打仗了，黄金反而暴跌？">
+          </div>
+          <div class="field">
+            <label>已有素材或参考说明（选填）</label>
+            <textarea id="f-assets" rows="2" placeholder="例如：已有 3 分钟竖屏口播原片，或希望参考某条视频节奏"></textarea>
+          </div>
+        </div>
+
+        <div class="brief-box">
+          <h3>附加流程与实时开工指令</h3>
+          <label class="check-line"><input type="checkbox" id="c-roughcut" checked> 启用口播粗剪预检（检出重录 NG / 口误 / 冷场）</label>
+          <label class="check-line"><input type="checkbox" id="c-subwrap" checked> 启用字幕语义断句与画面大字防复读</label>
+          <label class="check-line"><input type="checkbox" id="c-face" checked> 启用人脸防遮检查（自动测 faceY 防挂墙压脸）</label>
+          <label class="check-line"><input type="checkbox" id="c-match" checked> 定稿后自动预匹配导演表初稿</label>
+          <label class="check-line"><input type="checkbox" id="c-cache" checked> 渲染启用 --cache 增量缓存（改单镜免全片重渲）</label>
+          <div class="field" style="margin-top:14px">
+            <label>实时生成的开工指令</label>
+            <div class="prompt-pre" id="prompt-preview"></div>
+          </div>
+          <div style="display:flex;gap:10px">
+            <button class="btn-primary" style="flex:1" id="btn-copy-top">复制这份开工指令</button>
+            <button class="btn-quiet" id="btn-reset">重置</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 横屏场景 -->
+    <section id="tab-horiz" class="panel">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">横屏场景（__CNT_HORIZ__）</h1>
+          <p class="page-desc">全部为 16:9 实渲循环动效 GIF。点击任意画面可在右侧详情抽屉查看完整参数与「别用在」红线，点右上角加号收入开工清单。</p>
+        </div>
+        <input class="search-input" id="horiz-q" placeholder="搜索横屏场景名、ID、用途…（按 / 聚焦）">
+      </div>
+      <div id="horiz-sk-bar" class="filter-banner"></div>
+      <div class="controls"><div class="filters" id="horiz-groups"></div></div>
+      <div class="contact-grid" id="horiz-grid"></div>
+    </section>
+
+    <!-- 竖屏场景 -->
+    <section id="tab-vpro" class="panel">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">竖屏场景（__CNT_VPRO__）</h1>
+          <p class="page-desc">全部 9:16 竖屏实渲动效 GIF（已裁除底部 300px 平台安全黑边）：含 20 个精装 vp-、14 个 v- 补充及 __CNT_EXT_V__ 个自适应扩展组件。</p>
+        </div>
+        <input class="search-input" id="vpro-q" placeholder="搜索竖屏场景名、ID、用途…">
+      </div>
+      <div id="vpro-sk-bar" class="filter-banner"></div>
+      <div class="controls"><div class="filters" id="vpro-groups"></div></div>
+      <div class="contact-grid vert" id="vpro-grid"></div>
+    </section>
+
+    <!-- 皮肤骨架库 -->
+    <section id="tab-themes" class="panel">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">皮肤骨架库（__CNT_THEMES__）</h1>
+          <p class="page-desc">全库 309 个组件共享同一套换肤引擎。片内写入 <code>KIT.theme('S03')</code> 即可整片换装，支持传第二参数做局部混搭微调。</p>
+        </div>
+      </div>
+      <div class="contact-grid" id="themes-grid"></div>
+    </section>
+
+    <!-- 道具画风 -->
+    <section id="tab-props" class="panel">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">道具画风（__CNT_PROPS__）</h1>
+          <p class="page-desc">每期视频只锁定 1 种道具画风，保证全片插画质感统一不串味。</p>
+        </div>
+        <div class="filters" id="props-filter">
+          <button class="chip active" data-pf="all">全部（__CNT_PROPS__）</button>
+          <button class="chip" data-pf="dark">适合深底</button>
+          <button class="chip" data-pf="light">适合浅底</button>
+        </div>
+      </div>
+      <div class="contact-grid" id="props-grid"></div>
+    </section>
+
+    <!-- 画面效果 fx -->
+    <section id="tab-fx" class="panel">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">画面效果 fx（__CNT_FX__）</h1>
+          <p class="page-desc">可直接挂在任意横/竖屏镜头上的通用画面调料。点击卡片按钮可开关对比原图或重播。</p>
+        </div>
+      </div>
+      <div class="fx-grid" id="fx-grid"></div>
+    </section>
+
+    <!-- 独立模块：卖货 -->
+    <section id="tab-commerce" class="panel">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">卖货模块（__CNT_CM_COMP__ 组件 · __CNT_CM_TPL__ 模板）</h1>
+          <p class="page-desc">独立可插拔模块 <code>modules/commerce/</code>：建片时按需挂载 <code>--module commerce</code>，自带 4 评委口语审稿、《广告法》扫雷与 Hook×CTA 变体矩阵。</p>
+        </div>
+        <div class="filters" id="cm-aspect-pills">
+          <button class="chip active" data-as="v">竖屏 9:16</button>
+          <button class="chip" data-as="h">横屏 16:9</button>
+        </div>
+      </div>
+      <div class="contact-grid vert" id="cm-comp-grid"></div>
+      <div class="section-divider">
+        <h3>原版卖货成片模板库（__CNT_CM_TPL__ 套）</h3>
+        <span id="cm-tpl-count" style="font-size:12.5px;color:var(--muted)"></span>
+      </div>
+      <div class="controls">
+        <div class="filters" id="cm-tpl-groups"></div>
+        <div class="filters" id="cm-tpl-cats"></div>
+        <input class="search-input" id="cm-tpl-q" placeholder="搜索卖货模板名、卖点、分镜思路…">
+      </div>
+      <div class="tpl-ledger" id="cm-tpl-grid"></div>
+      <div style="text-align:center;margin-top:20px">
+        <button class="btn-quiet" id="cm-tpl-more" style="display:none;padding:9px 22px">加载更多模板</button>
+      </div>
+    </section>
+
+    <!-- 独立模块：探店 -->
+    <section id="tab-store_visit" class="panel">
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">探店模块（__CNT_SV_COMP__ 组件 · __CNT_SV_TPL__ 模板）</h1>
+          <p class="page-desc">独立可插拔模块 <code>modules/store_visit/</code>：建片时按需挂载 <code>--module store_visit</code>，自带探店 4 评委口语审稿与商单真实性扫雷。</p>
+        </div>
+        <div class="filters" id="sv-aspect-pills">
+          <button class="chip active" data-as="v">竖屏 9:16</button>
+          <button class="chip" data-as="h">横屏 16:9</button>
+        </div>
+      </div>
+      <div class="contact-grid vert" id="sv-comp-grid"></div>
+      <div class="section-divider">
+        <h3>原版探店成片模板库（__CNT_SV_TPL__ 套）</h3>
+        <span id="sv-tpl-count" style="font-size:12.5px;color:var(--muted)"></span>
+      </div>
+      <div class="controls">
+        <div class="filters" id="sv-tpl-groups"></div>
+        <input class="search-input" id="sv-tpl-q" placeholder="搜索探店模板、后厨、团购、实住…">
+      </div>
+      <div class="tpl-ledger" id="sv-tpl-grid"></div>
+    </section>
+  </main>
+</div>
+
+<!-- 右侧滑出详情与清单抽屉 -->
+<div class="drawer-mask" id="drawer-mask" onclick="closeDrawer()"></div>
+<aside class="drawer" id="drawer" aria-label="详情与清单抽屉">
+  <div class="drawer-head">
+    <h2 class="drawer-title" id="drawer-title">详情</h2>
+    <button class="btn-quiet" style="padding:4px 10px" onclick="closeDrawer()">关闭 · Esc</button>
+  </div>
+  <div class="drawer-body" id="drawer-body"></div>
+  <div class="drawer-foot" id="drawer-foot"></div>
+</aside>
+
+<div class="toast" id="toast">已复制到剪贴板</div>
+
+<script>
+const DATA = __DATA_JSON__;
+const state = {
+  tab: 'skeletons',
+  aspect: '横屏 16:9（B站 / YouTube）',
+  mode: '无人动效包装（配音 + 新闻实拍 + 当事人抠像）',
+  topicCat: '财经',
+  length: '30–90 秒快节奏短片',
+  topic: '',
+  assets: '',
+  propStyle: '',
+  theme: '',
+  skeleton: '',
+  skFilter: '',
+  picked: [],
+  pickedFx: [],
+  fxOff: {},
+  horizGroup: '全部',
+  vproGroup: '全部',
+  propFilter: 'all'
+};
+const MOD_GRP_ZH = { product_show:'商品展示', lifestyle:'生活种草', presenter:'真人讲解', story:'剧情叙事', promo:'促销转化', creative:'创意视觉' };
+const MOD_CAT_ZH = { beauty:'美妆', food:'食品美食', home:'家居家电', fashion:'服饰', digital:'数码3C' };
+const MOD_VM_ZH = { product_closeup:'商品特写', scene_demo:'生活实演', live_presenter:'真人口播', graphic_montage:'图文快剪' };
+const modState = {
+  commerce: { aspect:'v', group:'全部', cat:'全部', limit:48 },
+  store_visit: { aspect:'v', group:'全部', cat:'全部', limit:60 }
+};
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => el.style.display = 'none', 2200);
+}
+function copyText(txt, okMsg) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => toast(okMsg)).catch(() => fallbackCopy(txt, okMsg));
+  } else fallbackCopy(txt, okMsg);
+}
+function fallbackCopy(txt, okMsg) {
+  const ta = document.createElement('textarea');
+  ta.value = txt; document.body.appendChild(ta); ta.select();
+  document.execCommand('copy'); ta.remove();
+  toast(okMsg);
+}
+
+function openDrawer(title, bodyHtml, footHtml) {
+  document.getElementById('drawer-title').textContent = title;
+  document.getElementById('drawer-body').innerHTML = bodyHtml;
+  document.getElementById('drawer-foot').innerHTML = footHtml || '';
+  document.getElementById('drawer-mask').classList.add('open');
+  document.getElementById('drawer').classList.add('open');
+}
+function closeDrawer() {
+  document.getElementById('drawer-mask').classList.remove('open');
+  document.getElementById('drawer').classList.remove('open');
+}
+
+function switchTab(tabId) {
+  state.tab = tabId;
+  document.querySelectorAll('.nav-item').forEach(x => x.classList.toggle('active', x.dataset.tab === tabId));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tabId));
+  document.querySelector('.rail').classList.remove('open');
+  window.scrollTo({top: 0});
+}
+
+function buildPrompt() {
+  const lines = [
+    '请使用 wallstreet-explainer 帮我制作一条解读视频，按流程每站停下来给我确认：',
+    `- 画幅：${state.aspect}`,
+    `- 出镜模式：${state.mode}`,
+    `- 目标时长：${state.length}`,
+    `- 选题：${state.topic.trim() || '（待补充：请先给我 3 个备选切入角度）'}`
+  ];
+  if (state.assets.trim()) lines.push(`- 已有素材/口播：${state.assets.trim()}`);
+  if (state.skeleton) {
+    const sk = (DATA.skeletons || []).find(x => x.id === state.skeleton);
+    if (sk) {
+      lines.push(`- 导演宪法骨架锁定：KIT.skeleton('${sk.id}')（${sk.name} · 绑定皮肤 ${sk.look?.theme || 'S01'} · 字体包 ${sk.look?.fontPack || 'wallstreet'}）`);
+      if ((sk.locked || []).length) lines.push(`- 锁死不换红线：${sk.locked.join('；')}`);
+      if ((sk.components?.forbidden || []).length) lines.push(`- 严禁混入组件：${sk.components.forbidden.join('、')}`);
+    }
+  }
+  if (state.theme) {
+    const th = DATA.themes.find(x => x.id === state.theme);
+    lines.push(`- 整片皮肤骨架锁定：KIT.theme('${state.theme}')（${th ? th.name : state.theme}）`);
+  }
+  if (state.propStyle) {
+    const ps = DATA.props.find(x => x.id === state.propStyle);
+    lines.push(`- 本期道具画风锁定：${ps ? ps.zh + ' (' + ps.id + ')' : state.propStyle}`);
+  }
+  if (state.picked.length) lines.push(`- 意向优先考虑的场景/组件：${state.picked.join('、')}（仅在语义贴合时使用，不硬凑）`);
+  if (state.pickedFx.length) lines.push(`- 意向点缀使用的画面效果 (fx)：${state.pickedFx.join('、')}`);
+  const opts = [];
+  if (document.getElementById('c-roughcut').checked) opts.push('口播毛片先用 scripts/roughcut.py 检出重录/冷场供确认再粗剪');
+  if (document.getElementById('c-subwrap').checked) opts.push('字幕开启语义断句，并用 --check 确保画面大字不复读字幕');
+  if (document.getElementById('c-face').checked) opts.push('先用 scripts/face_guard.py 自动测 faceY 并检查挂墙元素不压脸');
+  if (document.getElementById('c-match').checked) opts.push('文案定稿后先用 scripts/match_shots.py 跑出导演表初稿');
+  if (document.getElementById('c-cache').checked) opts.push('渲染优先带 --cache 增量缓存，修改单镜免全片重渲');
+  if (opts.length) lines.push('- 流程要求：' + opts.join('；') + '。');
+  lines.push('请先从【站 0 选题与事实核查】开始。');
+  return lines.join('\n');
+}
+
+function pickedCount() {
+  return state.picked.length + state.pickedFx.length + (state.skeleton ? 1 : 0) + (state.theme ? 1 : 0) + (state.propStyle ? 1 : 0);
+}
+
+function updateUI() {
+  renderRecBox();
+  document.getElementById('prompt-preview').textContent = buildPrompt();
+  const n = pickedCount();
+  document.getElementById('rail-cart-cnt').textContent = String(n);
+  document.getElementById('m-cnt').textContent = String(n);
+}
+
+function openCartDrawer() {
+  const chips = [];
+  if (state.skeleton) chips.push(`<span class="cart-chip" onclick="toggleSkeleton('${state.skeleton}');openCartDrawer()">骨架: ${state.skeleton} ×</span>`);
+  if (state.theme) chips.push(`<span class="cart-chip" onclick="toggleTheme('${state.theme}');openCartDrawer()">皮肤: ${state.theme} ×</span>`);
+  if (state.propStyle) chips.push(`<span class="cart-chip" onclick="toggleProp('${state.propStyle}');openCartDrawer()">画风: ${state.propStyle} ×</span>`);
+  state.picked.forEach(id => chips.push(`<span class="cart-chip" onclick="togglePick('${id}');openCartDrawer()">${esc(id)} ×</span>`));
+  state.pickedFx.forEach(id => chips.push(`<span class="cart-chip" onclick="toggleFx('${id}');openCartDrawer()">fx: ${esc(id)} ×</span>`));
+  const body = `
+    <div class="drawer-kv"><b>已选配置与镜头（${pickedCount()}）</b></div>
+    <div class="cart-chip-list">${chips.length ? chips.join('') : '<span style="color:var(--muted);font-size:13px">尚未挑选具体场景或皮肤，也可直接复制默认开工指令。</span>'}</div>
+    <div class="drawer-kv"><b>实时开工指令预览</b></div>
+    <div class="prompt-pre">${esc(buildPrompt())}</div>
+  `;
+  const foot = `
+    <button class="btn-quiet" onclick="clearAll();openCartDrawer()">清空已选</button>
+    <button class="btn-primary" style="flex:1" onclick="copyText(buildPrompt(), '已复制开工指令！')">复制成发给 AI 的开工话</button>
+  `;
+  openDrawer('导演选片匣', body, foot);
+}
+
+function inspectShot(bucket, id) {
+  let item = null;
+  let isPickable = true;
+  let imgSrc = '';
+  let title = '';
+  let useTxt = '';
+  let avoidTxt = '';
+  let paramTxt = '';
+  let groupTxt = '';
+
+  if (bucket === 'horiz' || bucket === 'vpro') {
+    item = DATA[bucket].find(x => x.id === id);
+    if (!item) return;
+    imgSrc = item.img; title = item.name; useTxt = item.use; avoidTxt = item.avoid; paramTxt = item.params; groupTxt = item.group;
+  } else if (bucket === 'commerce' || bucket === 'store_visit') {
+    const mod = DATA.modules[bucket];
+    item = mod.components.find(x => x.id === id);
+    if (!item) return;
+    imgSrc = modState[bucket].aspect === 'v' ? item.gifV : item.gifH;
+    title = item.name; useTxt = item.use; avoidTxt = item.avoid; paramTxt = item.params; groupTxt = item.group;
+  } else if (bucket === 'themes') {
+    item = DATA.themes.find(x => x.id === id);
+    if (!item) return;
+    imgSrc = item.img; title = item.name; useTxt = item.tagline + '（适用：' + item.fit + '）';
+    avoidTxt = item.avoid || '无特殊禁忌';
+    paramTxt = `KIT.theme('${item.id}') · 纹理 ${item.tex} / 字幕 ${item.cap} / 字体包 ${item.fontPack}`;
+    groupTxt = item.mode === 'light' ? '浅色皮肤' : '深色皮肤';
+    isPickable = false;
+  } else if (bucket === 'props') {
+    item = DATA.props.find(x => x.id === id);
+    if (!item) return;
+    imgSrc = item.img; title = item.zh; useTxt = '适合题材：' + item.topics;
+    avoidTxt = item.note || '每期只选 1 种道具画风，保持全片统一';
+    paramTxt = `深底 ${item.dark ? '适用' : '不适用'} / 浅底 ${item.light ? '适用' : '不适用'} / 阴影 ${item.shadow}`;
+    groupTxt = '道具画风';
+    isPickable = false;
+  }
+
+  const body = `
+    ${imgSrc ? `<div class="drawer-media"><img src="${esc(imgSrc)}" alt="${esc(title)}"></div>` : ''}
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+      <code>${esc(id)}</code>
+      <span style="font-size:12px;color:var(--muted)">${esc(groupTxt)}</span>
+    </div>
+    <div class="drawer-kv"><b>什么时候用：</b>${esc(useTxt)}</div>
+    <div class="drawer-avoid"><b>别用在：</b>${esc(avoidTxt)}</div>
+    ${paramTxt ? `<div class="drawer-kv"><b>参数与写法：</b><code>${esc(paramTxt)}</code></div>` : ''}
+  `;
+  let foot = '';
+  if (isPickable) {
+    const on = state.picked.includes(id);
+    foot = `<button class="btn-primary" style="flex:1" onclick="togglePick('${esc(id)}');inspectShot('${bucket}','${esc(id)}')">${on ? '已加入清单（点击移除）' : '加入开工清单'}</button>`;
+  } else if (bucket === 'themes') {
+    const on = state.theme === id;
+    foot = `<button class="btn-primary" style="flex:1" onclick="toggleTheme('${esc(id)}');inspectShot('themes','${esc(id)}')">${on ? '已设为本期皮肤（点击取消）' : '设为本期整片皮肤'}</button>`;
+  } else if (bucket === 'props') {
+    const on = state.propStyle === id;
+    foot = `<button class="btn-primary" style="flex:1" onclick="toggleProp('${esc(id)}');inspectShot('props','${esc(id)}')">${on ? '已设为本期画风（点击取消）' : '设为本期道具画风'}</button>`;
+  }
+  openDrawer(title, body, foot);
+}
+
+function togglePick(id) {
+  const i = state.picked.indexOf(id);
+  if (i >= 0) state.picked.splice(i, 1); else state.picked.push(id);
+  renderHoriz(); renderVpro(); renderModuleComps('commerce', 'cm-comp-grid'); renderModuleComps('store_visit', 'sv-comp-grid'); updateUI();
+}
+function toggleProp(id) { state.propStyle = state.propStyle === id ? '' : id; renderProps(); updateUI(); }
+function toggleTheme(id) { state.theme = state.theme === id ? '' : id; renderThemes(); updateUI(); }
+function toggleFx(id) {
+  const i = state.pickedFx.indexOf(id);
+  if (i >= 0) state.pickedFx.splice(i, 1); else state.pickedFx.push(id);
+  renderFx(); updateUI();
+}
+function toggleSkeleton(id) {
+  state.skeleton = state.skeleton === id ? '' : id;
+  renderSkeletons(); updateUI();
+  if (state.skeleton) toast('已锁定骨架 ' + state.skeleton);
+}
+function viewSkeletonComponents(id) {
+  const sk = (DATA.skeletons || []).find(x => x.id === id);
+  if (!sk) return;
+  state.skFilter = id;
+  switchTab(sk.aspect === 'vertical' ? 'vpro' : 'horiz');
+  renderHoriz(); renderVpro();
+}
+function clearSkFilter() { state.skFilter = ''; renderHoriz(); renderVpro(); }
+function clearAll() {
+  state.picked = []; state.pickedFx = []; state.propStyle = ''; state.theme = ''; state.skeleton = ''; state.skFilter = '';
+  renderSkeletons(); renderHoriz(); renderVpro(); renderProps(); renderFx(); renderThemes();
+  renderModuleComps('commerce', 'cm-comp-grid'); renderModuleComps('store_visit', 'sv-comp-grid'); updateUI();
+}
+
+function skAllows(sk, item) {
+  if (!sk) return true;
+  if ((sk.components?.forbidden || []).includes(item.id)) return false;
+  if ((sk.components?.signature || []).includes(item.id)) return true;
+  const groups = sk.components?.allowedGroups || [];
+  return !groups.length || groups.includes(item.group);
+}
+
+function recommendSkeleton() {
+  const prod = (DATA.skeletons || []).filter(s => s.status !== 'candidate');
+  if (!prod.length) return null;
+  const wantVert = state.aspect.includes('竖屏');
+  const wantCam = !state.mode.includes('无人');
+  return prod.map(s => {
+    let sc = 0;
+    if ((wantVert && s.aspect === 'vertical') || (!wantVert && s.aspect === 'horizontal')) sc += 5;
+    if (s.camera === 'both' || (wantCam && s.camera === 'on') || (!wantCam && s.camera === 'off')) sc += 4;
+    if ((s.topics || []).includes(state.topicCat)) sc += 3;
+    if (state.length.includes('5–10') && s.id === 'K03') sc += 2;
+    return {sk: s, sc};
+  }).sort((a, b) => b.sc - a.sc)[0]?.sk || prod[0];
+}
+
+function renderRecBox() {
+  const box = document.getElementById('sk-rec-box');
+  if (!box) return;
+  const rec = recommendSkeleton();
+  if (!rec) { box.textContent = '暂无正式骨架'; return; }
+  const on = state.skeleton === rec.id;
+  box.innerHTML = `<span>推荐：<code>${rec.id}</code> <b>${esc(rec.name)}</b>（${(rec.rhythm?.cutEverySec || []).join('–')}s 换镜，皮肤 ${rec.look?.theme || 'S01'}）</span>
+    <div style="display:flex;gap:8px">
+      <button class="${on ? 'btn-primary' : 'btn-quiet'}" style="width:auto;padding:5px 12px" onclick="toggleSkeleton('${rec.id}')">${on ? '已采用' : '采用骨架'}</button>
+      <button class="btn-quiet" style="padding:5px 10px" onclick="viewSkeletonComponents('${rec.id}')">看白名单</button>
+    </div>`;
+}
+
+function renderSkeletons() {
+  document.getElementById('skeletons-grid').innerHTML = (DATA.skeletons || []).map(s => {
+    const on = state.skeleton === s.id;
+    const r = s.rhythm || {};
+    const statusTxt = s.status === 'candidate' ? '候选待验' : '正式宪法';
+    const aspectTxt = s.aspect === 'vertical' ? '竖屏 9:16' : '横屏 16:9';
+    return `<article class="sk-sheet ${on ? 'picked' : ''}">
+      <div class="sk-top">
+        <div class="sk-preview" onclick="openDrawer('${esc(s.name)}','<div class=drawer-media><img src=${esc(s.previewImg)}></div><div class=drawer-kv>${esc(s.tagline)}</div>','')">
+          <img src="${esc(s.previewImg)}" alt="${esc(s.name)}" loading="lazy">
+        </div>
+        <div class="sk-head">
+          <div class="sk-title-row">
+            <span class="sk-title">${esc(s.name)}</span>
+            <code class="sk-id">${esc(s.id)}</code>
+          </div>
+          <div style="font-size:12px;color:var(--muted)">${statusTxt} / ${aspectTxt} / 皮肤 ${esc(s.look?.theme || 'S01')}</div>
+          <div style="font-size:13px;color:var(--ink);margin-top:4px">${esc(s.tagline)}</div>
+        </div>
+      </div>
+      <div class="sk-spec">
+        <div><h4>锁死不换</h4><div class="sk-lock">${esc((s.locked || []).slice(0, 2).join('；'))}</div></div>
+        <div><h4>可以换</h4><div class="sk-swap">${esc((s.swappable || []).join('、'))}</div></div>
+      </div>
+      <div class="sk-foot">
+        <span class="sk-rhythm">换镜 ${(r.cutEverySec || []).join('–')}s / 气口 ${r.breathCutSec || 0.16}s / 招牌 ${(s.components?.signature || []).slice(0, 4).join('、')}</span>
+        <div class="sk-btns">
+          <button class="btn-quiet" onclick="viewSkeletonComponents('${s.id}')">看能用的组件</button>
+          <button class="${on ? 'btn-primary' : 'btn-quiet'}" style="width:auto" onclick="toggleSkeleton('${s.id}')">${on ? '已锁定' : '写进开工单'}</button>
+        </div>
+      </div>
+    </article>`;
+  }).join('');
+}
+
+function renderShotCell(bucket, x, isVert) {
+  const on = state.picked.includes(x.id);
+  return `<article class="shot-cell ${on ? 'picked' : ''}">
+    <div class="shot-frame ${isVert ? 'v' : ''}" onclick="inspectShot('${bucket}','${esc(x.id)}')">
+      <img src="${esc(x.img)}" alt="${esc(x.name)}" loading="lazy" decoding="async">
+    </div>
+    <div class="shot-meta">
+      <div style="min-width:0;flex:1" onclick="inspectShot('${bucket}','${esc(x.id)}')">
+        <div class="shot-name">${esc(x.name)} <code style="color:var(--muted);font-weight:400;margin-left:4px">${esc(x.id)}</code></div>
+        <div class="shot-sub">${esc(x.use)}</div>
+      </div>
+      <button class="pick-dot ${on ? 'on' : ''}" title="${on ? '移出清单' : '加入清单'}" onclick="togglePick('${esc(x.id)}')">${on ? '✓' : '+'}</button>
+    </div>
+  </article>`;
+}
+
+function renderHoriz() {
+  const sk = state.skFilter ? (DATA.skeletons || []).find(s => s.id === state.skFilter) : null;
+  const bar = document.getElementById('horiz-sk-bar');
+  if (sk) {
+    bar.style.display = 'flex';
+    bar.innerHTML = `<span>已按骨架 <b>${sk.id} ${esc(sk.name)}</b> 白名单过滤（禁区组件已隐藏）</span><button class="btn-quiet" onclick="clearSkFilter()">显示全部</button>`;
+  } else bar.style.display = 'none';
+  const q = document.getElementById('horiz-q').value.trim().toLowerCase();
+  const list = DATA.horiz.filter(x =>
+    skAllows(sk, x) &&
+    (state.horizGroup === '全部' || x.group === state.horizGroup) &&
+    (!q || (x.id + x.name + x.use + x.avoid + x.group).toLowerCase().includes(q))
+  );
+  document.getElementById('horiz-grid').innerHTML = list.map(x => renderShotCell('horiz', x, false)).join('');
+}
+
+function renderVpro() {
+  const sk = state.skFilter ? (DATA.skeletons || []).find(s => s.id === state.skFilter) : null;
+  const bar = document.getElementById('vpro-sk-bar');
+  if (sk) {
+    bar.style.display = 'flex';
+    bar.innerHTML = `<span>已按骨架 <b>${sk.id} ${esc(sk.name)}</b> 白名单过滤（禁区组件已隐藏）</span><button class="btn-quiet" onclick="clearSkFilter()">显示全部</button>`;
+  } else bar.style.display = 'none';
+  const q = document.getElementById('vpro-q').value.trim().toLowerCase();
+  const list = DATA.vpro.filter(x =>
+    skAllows(sk, x) &&
+    (state.vproGroup === '全部' || x.group === state.vproGroup) &&
+    (!q || (x.id + x.name + x.use + x.avoid + x.group).toLowerCase().includes(q))
+  );
+  document.getElementById('vpro-grid').innerHTML = list.map(x => renderShotCell('vpro', x, true)).join('');
+}
+
+function renderThemes() {
+  document.getElementById('themes-grid').innerHTML = (DATA.themes || []).map(x => {
+    const on = state.theme === x.id;
+    return `<article class="shot-cell ${on ? 'picked' : ''}">
+      <div class="shot-frame" onclick="inspectShot('themes','${esc(x.id)}')">
+        <img src="${esc(x.img)}" alt="${esc(x.name)}" loading="lazy">
+      </div>
+      <div class="shot-meta">
+        <div style="min-width:0;flex:1" onclick="inspectShot('themes','${esc(x.id)}')">
+          <div class="shot-name">${esc(x.name)} <code style="color:var(--muted);font-weight:400;margin-left:4px">${esc(x.id)}</code></div>
+          <div class="shot-sub">${esc(x.tagline)}</div>
+        </div>
+        <button class="pick-dot ${on ? 'on' : ''}" title="设为整片皮肤" onclick="toggleTheme('${esc(x.id)}')">${on ? '✓' : '+'}</button>
+      </div>
+    </article>`;
+  }).join('');
+}
+
+function renderProps() {
+  const list = DATA.props.filter(x => state.propFilter === 'all' || (state.propFilter === 'dark' ? x.dark : x.light));
+  document.getElementById('props-grid').innerHTML = list.map(x => {
+    const on = state.propStyle === x.id;
+    const cls = !x.dark && x.light ? 'light-only' : '';
+    return `<article class="shot-cell ${on ? 'picked' : ''}">
+      <div class="shot-frame prop ${cls}" onclick="inspectShot('props','${esc(x.id)}')">
+        <img src="${esc(x.img)}" alt="${esc(x.zh)}" loading="lazy">
+      </div>
+      <div class="shot-meta">
+        <div style="min-width:0;flex:1" onclick="inspectShot('props','${esc(x.id)}')">
+          <div class="shot-name">${esc(x.zh)} <code style="color:var(--muted);font-weight:400;margin-left:4px">${esc(x.id)}</code></div>
+          <div class="shot-sub">${esc(x.topics)}</div>
+        </div>
+        <button class="pick-dot ${on ? 'on' : ''}" title="设为本期画风" onclick="toggleProp('${esc(x.id)}')">${on ? '✓' : '+'}</button>
+      </div>
+    </article>`;
+  }).join('');
+}
+
+function toggleFxDemo(id) { state.fxOff[id] = !state.fxOff[id]; renderFx(); }
+function replayFx(id) {
+  state.fxOff[id] = false;
+  const el = document.getElementById('fx-stage-' + id);
+  if (!el) return renderFx();
+  el.classList.remove('fx-' + id); void el.offsetWidth; el.classList.add('fx-' + id);
+}
+function renderFx() {
+  document.getElementById('fx-grid').innerHTML = DATA.fx.map(x => {
+    const on = state.pickedFx.includes(x.id);
+    const off = !!state.fxOff[x.id];
+    let over = '';
+    if (x.id === 'spotlight') over = '<div class="fx-over fx-spot-mask"></div>';
+    else if (x.id === 'glass') over = '<div class="fx-over"><div class="fx-glass-card"><small>毛玻璃衬底示意</small>前景文字清晰可读</div></div>';
+    else if (x.id === 'frame') over = '<div class="fx-over"><svg viewBox="0 0 320 180" width="100%" height="100%"><rect x="12" y="12" width="296" height="156" rx="4" pathLength="1"/></svg></div>';
+    else if (x.id === 'sweep') over = '<div class="fx-over"><div class="fx-sweep-bar"></div></div>';
+    return `<article class="fx-item">
+      <div id="fx-stage-${x.id}" class="fx-stage fx-${x.id} ${off ? 'fx-off' : ''}">
+        <img class="fx-img" src="${esc(x.img)}" alt="${esc(x.name)}">
+        ${over}
+        <span class="fx-tag">${off ? '原图' : '播放中'}</span>
+      </div>
+      <div class="shot-meta">
+        <div>
+          <div class="shot-name">${esc(x.name)} <code style="color:var(--muted);margin-left:4px">${esc(x.code)}</code></div>
+          <div class="shot-sub" style="-webkit-line-clamp:2">${esc(x.use)}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn-quiet" onclick="toggleFxDemo('${x.id}')">${off ? '开启效果' : '对比原图'}</button>
+        <button class="btn-quiet" onclick="replayFx('${x.id}')">重播</button>
+        <button class="${on ? 'btn-primary' : 'btn-quiet'}" style="width:auto" onclick="toggleFx('${x.id}')">${on ? '已加入' : '加入清单'}</button>
+      </div>
+    </article>`;
+  }).join('');
+}
+
+function copyModPrompt(modName, tplId) {
+  const mod = (DATA.modules || {})[modName];
+  if (!mod) return;
+  const t = (mod.templates || []).find(x => x.id === tplId);
+  if (!t) return;
+  const isCm = modName === 'commerce';
+  const txt = [
+    `请使用 wallstreet-explainer 的独立【${isCm ? '卖货模块' : '探店模块'}】制作一条短视频：`,
+    `- 建片按需挂载：node scripts/new_film.mjs out/my-${modName} --vertical --module ${modName}`,
+    `- 选用原版模板：${t.id}（${t.name}，${t.tagline}）`,
+    `- 分镜与脚本要求：${t.hint}`,
+    `- 画面色调与运镜：Look=${t.look}${t.cam ? '；运镜=' + t.cam : ''}`,
+    `- 专属动效组件：${(mod.components || []).map(c => c.id).join(' / ')}`,
+    `- 审稿与合规：初稿先过 modules/${modName}/script_judge.md 的 4 评委口语审稿，再跑 python modules/${modName}/${isCm ? 'ad_check.py' : 'visit_check.py'} 扫雷后配音渲染。`,
+    `- 本地实拍优先：有实拍目录先跑 scripts/local_media_pool.py 配镜；成片后跑 scripts/publish_pack.py 打包多平台规格与 SRT 字幕。`
+  ].join('\n');
+  copyText(txt, '已复制【' + t.name + '】开工指令');
+}
+
+function renderModuleComps(modName, gridId) {
+  const mod = (DATA.modules || {})[modName];
+  const el = document.getElementById(gridId);
+  if (!mod || !el) return;
+  const isV = modState[modName].aspect === 'v';
+  el.className = isV ? 'contact-grid vert mod-strip' : 'contact-grid mod-strip';
+  el.innerHTML = (mod.components || []).map(c => {
+    const item = {...c, img: isV ? c.gifV : c.gifH};
+    return renderShotCell(modName, item, isV);
+  }).join('');
+}
+
+function renderModuleTpls(modName, prefix) {
+  const mod = (DATA.modules || {})[modName];
+  if (!mod) return;
+  const st = modState[modName];
+  const q = (document.getElementById(prefix + '-tpl-q')?.value || '').trim().toLowerCase();
+  const filtered = (mod.templates || []).filter(t =>
+    (st.group === '全部' || t.group === st.group) &&
+    (st.cat === '全部' || (t.goodFor || []).includes(st.cat)) &&
+    (!q || (t.id + t.name + t.tagline + t.hint + t.look).toLowerCase().includes(q))
+  );
+  const cntEl = document.getElementById(prefix + '-tpl-count');
+  if (cntEl) cntEl.textContent = `匹配 ${filtered.length} / ${(mod.templates || []).length} 套`;
+  const slice = filtered.slice(0, st.limit);
+  document.getElementById(prefix + '-tpl-grid').innerHTML = slice.map(t => {
+    const cats = (t.goodFor || []).length ? t.goodFor.map(k => MOD_CAT_ZH[k] || k).join('、') : '全品类';
+    return `<div class="tpl-row">
+      <div class="tpl-row-head">
+        <span class="tpl-row-title">${esc(t.name)} <code style="color:var(--muted);font-weight:400;margin-left:6px">${esc(t.id)}</code></span>
+        <button class="btn-quiet" style="padding:4px 10px" onclick="copyModPrompt('${modName}','${esc(t.id)}')">复制开工指令</button>
+      </div>
+      <div class="tpl-row-pitch">${esc(t.tagline)}</div>
+      <div class="tpl-row-hint">${esc(t.hint)}</div>
+      <div class="tpl-row-foot">
+        <span class="tpl-tags">${MOD_GRP_ZH[t.group] || t.group} / ${MOD_VM_ZH[t.videoMode] || t.videoMode} / ${cats} / 色调：${esc(t.look)}${t.cam ? ' / 运镜：' + esc(t.cam) : ''}</span>
+      </div>
+    </div>`;
+  }).join('');
+  const moreBtn = document.getElementById(prefix + '-tpl-more');
+  if (moreBtn) {
+    if (filtered.length > st.limit) {
+      moreBtn.style.display = 'inline-block';
+      moreBtn.textContent = `展开更多（还有 ${filtered.length - st.limit} 套）`;
+    } else moreBtn.style.display = 'none';
+  }
+}
+
+function initGroups(elId, items, key, renderFn) {
+  const groups = ['全部', ...new Set(items.map(x => x.group))];
+  const el = document.getElementById(elId);
+  el.innerHTML = groups.map(g => `<button class="chip ${g === '全部' ? 'active' : ''}" data-g="${esc(g)}">${esc(g)}</button>`).join('');
+  el.addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    state[key] = b.dataset.g;
+    el.querySelectorAll('.chip').forEach(x => x.classList.toggle('active', x === b));
+    renderFn();
+  });
+}
+
+function initModUI(modName, prefix) {
+  const mod = (DATA.modules || {})[modName];
+  if (!mod) return;
+  const gEl = document.getElementById(prefix + '-tpl-groups');
+  const gs = ['全部', ...new Set((mod.templates || []).map(x => x.group))];
+  if (gEl) {
+    gEl.innerHTML = gs.map(g => `<button class="chip ${g === '全部' ? 'active' : ''}" data-g="${g}">${g === '全部' ? '全部分组' : (MOD_GRP_ZH[g] || g)}</button>`).join('');
+    gEl.addEventListener('click', e => {
+      const b = e.target.closest('.chip'); if (!b) return;
+      modState[modName].group = b.dataset.g; modState[modName].limit = 48;
+      gEl.querySelectorAll('.chip').forEach(x => x.classList.toggle('active', x === b));
+      renderModuleTpls(modName, prefix);
+    });
+  }
+  const cEl = document.getElementById(prefix + '-tpl-cats');
+  if (cEl) {
+    const cats = ['全部', 'beauty', 'food', 'home', 'fashion', 'digital'];
+    cEl.innerHTML = cats.map(c => `<button class="chip ${c === '全部' ? 'active' : ''}" data-c="${c}">${c === '全部' ? '全部品类' : MOD_CAT_ZH[c]}</button>`).join('');
+    cEl.addEventListener('click', e => {
+      const b = e.target.closest('.chip'); if (!b) return;
+      modState[modName].cat = b.dataset.c; modState[modName].limit = 48;
+      cEl.querySelectorAll('.chip').forEach(x => x.classList.toggle('active', x === b));
+      renderModuleTpls(modName, prefix);
+    });
+  }
+  const asEl = document.getElementById(prefix + '-aspect-pills');
+  if (asEl) {
+    asEl.addEventListener('click', e => {
+      const b = e.target.closest('.chip'); if (!b) return;
+      modState[modName].aspect = b.dataset.as;
+      asEl.querySelectorAll('.chip').forEach(x => x.classList.toggle('active', x === b));
+      renderModuleComps(modName, prefix + '-comp-grid');
+    });
+  }
+  document.getElementById(prefix + '-tpl-q')?.addEventListener('input', () => { modState[modName].limit = 48; renderModuleTpls(modName, prefix); });
+  document.getElementById(prefix + '-tpl-more')?.addEventListener('click', () => { modState[modName].limit += 60; renderModuleTpls(modName, prefix); });
+  renderModuleComps(modName, prefix + '-comp-grid');
+  renderModuleTpls(modName, prefix);
+}
+
+// 事件绑定
+document.querySelectorAll('.nav-item').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+document.querySelectorAll('.choice-row').forEach(row => row.addEventListener('click', e => {
+  const b = e.target.closest('.choice'); if (!b) return;
+  state[row.dataset.key] = b.dataset.val;
+  row.querySelectorAll('.choice').forEach(x => x.classList.toggle('active', x === b));
+  updateUI();
+}));
+document.getElementById('f-topic').addEventListener('input', e => { state.topic = e.target.value; updateUI(); });
+document.getElementById('f-assets').addEventListener('input', e => { state.assets = e.target.value; updateUI(); });
+['c-roughcut','c-subwrap','c-face','c-match','c-cache'].forEach(id => document.getElementById(id).addEventListener('change', updateUI));
+document.getElementById('horiz-q').addEventListener('input', renderHoriz);
+document.getElementById('vpro-q').addEventListener('input', renderVpro);
+document.getElementById('props-filter').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  state.propFilter = b.dataset.pf;
+  document.querySelectorAll('#props-filter .chip').forEach(x => x.classList.toggle('active', x === b));
+  renderProps();
+});
+document.getElementById('btn-copy-top').addEventListener('click', () => copyText(buildPrompt(), '已复制开工指令'));
+document.getElementById('btn-copy-cart').addEventListener('click', () => copyText(buildPrompt(), '已复制开工指令'));
+document.getElementById('btn-reset').addEventListener('click', () => {
+  state.topic = ''; state.assets = '';
+  document.getElementById('f-topic').value = ''; document.getElementById('f-assets').value = '';
+  clearAll();
+});
+document.getElementById('btn-ui-mode').addEventListener('click', e => {
+  const root = document.documentElement;
+  const light = root.getAttribute('data-ui') === 'light';
+  if (light) { root.removeAttribute('data-ui'); e.target.textContent = '白昼'; }
+  else { root.setAttribute('data-ui', 'light'); e.target.textContent = '暗室'; }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeDrawer();
+  if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+    const activeSearch = document.querySelector('.panel.active .search-input');
+    if (activeSearch) { e.preventDefault(); activeSearch.focus(); }
+  }
+});
+
+initGroups('horiz-groups', DATA.horiz, 'horizGroup', renderHoriz);
+initGroups('vpro-groups', DATA.vpro, 'vproGroup', renderVpro);
+renderSkeletons(); renderHoriz(); renderVpro(); renderProps(); renderFx(); renderThemes();
+initModUI('commerce', 'cm');
+initModUI('store_visit', 'sv');
+updateUI();
+</script>
+</body>
+</html>
