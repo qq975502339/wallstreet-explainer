@@ -109,7 +109,7 @@ async function page() {
   let b; try { b = await chromium.launch(opt); } catch (e) { b = await chromium.launch({...opt, channel: 'msedge'}).catch(() => { throw e; }); }
   const p = await b.newPage({viewport: {width: VW, height: VH}}); const errs = [], warns = [];
   p.on('pageerror', e => errs.push(e.message));
-  p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); else if (m.type() === 'warning' && /^\[(moves|kit)\]/.test(m.text())) warns.push(m.text()); });
+  p.on('console', m => { const t = m.text(); if (m.type() === 'error') { if (!/^Failed to load resource: the server responded with a status of 404/.test(t)) errs.push(t); } else if (m.type() === 'warning' && /^\[(moves|kit)\]/.test(t)) warns.push(t); });
   p.on('requestfailed', q => errs.push('请求失败 ' + q.url())); p.on('response', s => { if (s.status() >= 400 && !/\/(box|meta)\.json(\?|$)/.test(s.url())) errs.push(s.status() + ' ' + s.url()); });
   await p.goto(`http://127.0.0.1:${port}/${PAGE}`);
   try { await p.evaluate(() => window.ready); }

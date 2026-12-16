@@ -8,7 +8,7 @@
     "setup": "npx playwright install chromium"
   },
   "dependencies": {
-    "playwright": "^1.58.2"
+    "playwright": "1.58.0"
   },
   "license": "MIT"
 }
