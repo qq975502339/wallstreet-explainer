@@ -17,6 +17,7 @@ import {spawn, spawnSync} from 'node:child_process'; import {once} from 'node:ev
 import {createRequire} from 'node:module'; import fsSync from 'node:fs'; import {fileURLToPath} from 'node:url';
 import {chunks,fingerprint,countFrames} from './lib/chunks.mjs';
 import {review} from './lib/review.mjs';
+import {parseVisual} from './lib/visual.mjs';
 import {stub} from './timeline_stub.mjs';
 
 const arg = k => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : null; };
@@ -133,9 +134,19 @@ if (has('--check')) {
   await b.close(); server.close();
   if (errs.length) console.log('页面报错（先修）：\n- ' + [...new Set(errs)].slice(0, 8).join('\n- '));
   if (!r) { console.log('页面里没有镜头表：film.js 没用 K.film（手写的片子用 --moves 查手法）'); process.exit(0); }
+  if (!VERT) {
+    const vf = path.join(here, 'visual.md');
+    if (!fsSync.existsSync(vf)) r.warns.unshift('缺 visual.md 选题视觉设计表：复制 starter/visual.md 填写主道具、背景、视觉隐喻与贯穿元素，再跑 node scripts/plan.mjs <片目录> --visual');
+    else {
+      const v = parseVisual(fsSync.readFileSync(vf, 'utf8'), here);
+      for (const e of v.errors) r.warns.unshift('选题视觉设计表：' + e);
+      for (const w of v.warnings) r.warns.unshift('选题视觉设计表：' + w);
+    }
+  }
   fsSync.writeFileSync(path.join(out, 'check.json'), JSON.stringify(r, null, 1));   // 同一份镜头表和提醒，给别的脚本读（kit/gallery/make.py）
   console.log('镜  时间            时长   场景        接法       says');
-  for (const s of r.shots) console.log(`${String(s.i + 1).padStart(2)}  ${s.t0.toFixed(1).padStart(5)}–${s.t1.toFixed(1).padEnd(6)} ${(s.t1 - s.t0).toFixed(1).padStart(4)}s  ${s.scene.padEnd(10)} ${s.enter.padEnd(10)} ${s.says || '（没写）'}`);
+  for (const s of r.shots) console.log(`${String(s.i + 1).padStart(2)}  ${s.t0.toFixed(1).padStart(5)}–${s.t1.toFixed(1).padEnd(6)} ${(s.t1 - s.t0).toFixed(1).padStart(4)}s  ${s.scene.padEnd(10)} ${(s.enter + (s.enterAuto ? '*' : '')).padEnd(10)} ${s.says || '（没写）'}`);
+  if (r.shots.some(s => s.enterAuto)) console.log('（接法带 * 的是按前后镜头类型自动选的转场；在镜头里写 enter 可以覆盖）');
   console.log(r.warns.length ? `\n要看一眼（${r.warns.length} 条）：\n- ` + r.warns.join('\n- ') : '\n没有要提醒的。');
   console.log('过了不等于好看：再跑 --sheet 看图。');
   process.exit(errs.length ? 2 : 0);

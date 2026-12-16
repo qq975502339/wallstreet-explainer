@@ -1,7 +1,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {parseVisual} from './lib/visual.mjs';
 
 const dir=path.resolve(process.argv.slice(2).find(x=>!x.startsWith('--'))??'.');
+if(process.argv.includes('--visual')){
+  const file=path.join(dir,'visual.md');
+  if(!fs.existsSync(file))throw Error('缺 visual.md：先复制 starter/visual.md 并填写选题视觉设计表');
+  const {data,errors,warnings}=parseVisual(fs.readFileSync(file,'utf8'),dir);
+  if(warnings.length)console.warn(warnings.map(x=>'- '+x).join('\n'));
+  if(errors.length)throw Error('选题视觉设计表有问题：\n- '+errors.join('\n- '));
+  fs.writeFileSync(path.join(dir,'visual.json'),JSON.stringify({...data,warnings},null,2)+'\n');
+  console.log('visual.json',Object.keys(data).length,'项');
+  process.exit(0);
+}
 const input=fs.readFileSync(path.join(dir,'facts.md'),'utf8').match(/```json\s+([\s\S]*?)```/);
 if(!input)throw Error('facts.md 需要一个 JSON 代码块');
 const db=JSON.parse(input[1]);

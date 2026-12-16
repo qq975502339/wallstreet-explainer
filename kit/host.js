@@ -194,10 +194,10 @@ const film1=KIT.use;
 KIT.use=async F=>{
  const K=await film1(F);
  const film0=K.film;
- K.film=async list=>{
+ K.film=async (list,opts={})=>{
   const ent=list.map(sp=>sp&&['grow','drop'].includes(sp.enter)?sp.enter:null);
-  const out=await film0(list.map((sp,i)=>ent[i]?{...sp,enter:'cut'}:sp));
-  out.forEach((s,i)=>{if(!ent[i])return;s.enter=ent[i];const prev=out[i-1];if(!prev)return;
+  const out=await film0(list.map((sp,i)=>ent[i]?{...sp,enter:'cut'}:sp),opts);
+  out.forEach((s,i)=>{if(!ent[i])return;s.enter=ent[i];s.enterAuto=false;const prev=out[i-1];if(!prev)return;
    if(s.scene!=='host')throw Error(`第 ${i+1} 镜：enter:'${ent[i]}' 只给 scene:'host'（回到她的房间）用`);
    const base=s.f,t0=s.t0,pf=prev.p.host,pfun=prev.f;
    s.f=ent[i]==='grow'?t=>{const u=t-t0;if(u>=.5||!pf||HOST.calm)return base(t);

@@ -57,6 +57,8 @@ cp(path.join(src, 'script.json'), path.join(D, 'script.json'));
 copyLib(); linkFonts();
 if (!VERT) {
   for (const f of ['facts.md', 'director.md']) cp(path.join(SK,'starter', f),path.join(D,f));
+  const visualSrc = fs.existsSync(path.join(src,'visual.md')) ? path.join(src,'visual.md') : path.join(SK,'starter','visual.md');
+  cp(visualSrc, path.join(D,'visual.md'));
   if (MORE) {
     fs.cpSync(path.join(src,'assets'),path.join(D,'assets'),{recursive:true});
     cp(path.join(SK,'THIRD_PARTY_NOTICES.md'),path.join(D,'THIRD_PARTY_NOTICES.md'));
@@ -70,6 +72,7 @@ const R = path.join(SK, 'scripts/render.mjs'), TS = path.join(SK, 'scripts/timel
 console.log(`建好了：${D}（估出来的时间线 ${tl.duration} 秒，还没有配音）`);
 console.log('下一步：');
 const steps = DEMO ? [] : [
+  ...(VERT ? [] : [`先填 visual.md 选题视觉设计表，再跑 node "${path.join(SK, 'scripts', 'plan.mjs')}" "${D}" --visual 校验`]),
   `写 script.json（文案，一句一个 id，写法见 kit/README.md「文案 script.json」）`,
   `node "${TS}" "${path.join(D, 'script.json')}"    重算时间线（每改一次 script.json 就重跑一次）`,
   `写 film.js（每镜先想 says，再从 ${VERT ? 'kit/VERTICAL.md' : 'kit/README.md'} 的表里选场景）`];

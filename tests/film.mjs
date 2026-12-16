@@ -47,8 +47,11 @@ const run=async mode=>{
   console.log(mode,report.shots.length,'shots OK');
   if(mode!=='--demo3')return;
   assert.equal(report.shots.length,15);
+  assert.ok(fs.existsSync(path.join(dir,'visual.md')));
   fs.writeFileSync(path.join(dir,'out/check.json'),JSON.stringify(report));
   script('plan','--director');
+  script('plan','--visual');
+  assert.equal(JSON.parse(read('visual.json'))['道具画风'],'sticker25d');
   assert.match(read('out/director.md'),/从平台流向门店/);
   assert.equal(exec("KIT.X.calculate('2*(4+6)÷5',new Map())"),4);
   assert.throws(()=>exec("KIT.X.calculate('1/0',new Map())"),/零/);
@@ -93,6 +96,29 @@ const run=async mode=>{
   // The stock dotted path renderer allocates a fresh SVG mask ID on every call.
   const normalize=html=>html.replace(/km\d+/g,'km');
   assert.equal(normalize(cam.f(2)),normalize(transit));
+  const film=async(list,opts={})=>exec(`(async()=>{const k=await KIT.use(await FB.init());return await k.film(${JSON.stringify(list)},${JSON.stringify(opts)})})()`);
+  const autoShots=await film([{scene:'tree',root:{label:'甲'},says:'甲',until:2},{scene:'number',value:100,says:'乙',until:4}]);
+  assert.equal(autoShots[1].enter,'flat');assert.equal(autoShots[1].enterAuto,true);
+  const manualShots=await film([{scene:'tree',root:{label:'甲'},says:'甲',until:2},{scene:'number',value:100,says:'乙',until:4,enter:'cut'}]);
+  assert.equal(manualShots[1].enter,'cut');assert.equal(!!manualShots[1].enterAuto,false);
+  const offShots=await film([{scene:'tree',root:{label:'甲'},says:'甲',until:2},{scene:'number',value:100,says:'乙',until:4}],{autoEnter:false});
+  assert.equal(offShots[1].enter,'cut');
+  const resumed=await film([
+    {scene:'number',keep:'cost',value:100,says:'甲',until:2},
+    {scene:'title',title:'打断',says:'打断',until:3},
+    {scene:'number',resume:'cost',says:'回来',until:5}]);
+  assert.equal(resumed[2].scene,'number');
+  assert.equal(resumed[2].resume,'cost');
+  assert.equal(normalize(resumed[2].f(3)),normalize(resumed[0].f(2)));
+  assert.equal(normalize(resumed[2].f(4.5)),normalize(resumed[0].f(3.5)));
+  await assert.rejects(film([{scene:'number',resume:'nope',says:'断',until:5}]),/没有带 keep/);
+  const vf=path.join(dir,'visual.md');
+  const goodVisual=fs.readFileSync(vf,'utf8');
+  fs.writeFileSync(vf,goodVisual.replace('| 道具画风 | sticker25d |','| 道具画风 | flat |'));
+  const bad=spawnSync(process.execPath,[path.join(root,'scripts','plan.mjs'),dir,'--visual'],{encoding:'utf8'});
+  assert.notEqual(bad.status,0);
+  assert.match(bad.stderr,/sticker25d/);
+  fs.writeFileSync(vf,goodVisual);
 };
 try{
   for(const mode of process.argv.slice(2).length?process.argv.slice(2):['--demo3','--demo','--demo2','--demo-v']){

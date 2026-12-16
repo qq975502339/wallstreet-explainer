@@ -143,6 +143,8 @@ await K.film([
 | `'whip'` / `'whip-left'` | 新画面甩进来盖住上一镜 | 又来了一样东西。`whip` 从右边甩进来，`whip-left` 从左边 |
 | `'fade'` | 0.3 秒叠化 | 少用 |
 
+- 横屏模板片不写 `enter` 时会按前后镜头类型自动选：上一镜讲完、当前是可倒桌面的 `number`/`chart`/`equation`/`change`/`stats` 等时用 `flat`；`person`→`person` 交替 `push` / `push-right`；避免连续同种非 `cut`。显式写 `enter` 以你写的为准；`K.film(list,{autoEnter:false})` 关闭自动分配；`--check` 接法带 `*` 表示自动选的。
+- 同一场景中途切走再回来：保留镜写 `keep:'id'`，回来那镜写 `{resume:'id', until, says}`，动画时钟在切走期间暂停、回来接着原状态继续，不重新进场。
 - 同一种接法不要连着用；能"带过"同一个东西时（同一个数、同一个人、同一个画框）优先带过，比任何转场都好。
 - `flat` 只接"一个东西立在中间"的场景：`number`、`chart`、`equation`、`change`、`stats`，和不带 `items` 的 `title`、`statement`（原版和谷歌那条只用过 `number`、`chart`）。别的场景铺满画面，会和倒下去的上一镜叠在一起，写了 `--check` 会提醒，改成 `cut` 或 `blur`。
 

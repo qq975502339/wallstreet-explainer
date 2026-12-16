@@ -289,7 +289,7 @@ async function use(F){
  // ---------- 参数名查一遍：写错的参数（lable、untill）模板不认识，会被静默丢掉，看不了图的模型根本发现不了 ----------
  // 每个场景只认自己的参数：help、defaults、need 里写了的，加上模板代码里读到的 p.xxx（board 家族的代码在 def.code 里）。
  // 嵌套在 items / nodes / steps 里的字段名，对照模板代码里出现过的所有名字。note 随便写备注，'_' 开头的不查，custom 不查。
- const FREE=['scene','until','says','enter','tone','glow','dust','throughAt','throughScale','note','host','pipIn','skin','hero'];   // host：'pip' / 'window'，真人口播层（host.js）
+ const FREE=['scene','until','says','enter','tone','glow','dust','throughAt','throughScale','note','host','pipIn','skin','hero','keep','resume'];   // host：'pip' / 'window'，真人口播层（host.js）；keep/resume：跨镜头场景复用
  let VOCAB;
  async function vocab(){
   if(VOCAB!==undefined)return VOCAB;
@@ -315,6 +315,11 @@ async function use(F){
     walk(v[k],`${path}.${k}`);}
   };
   list.forEach((sp,i)=>{
+   if(sp?.resume){
+    const allowed=new Set(['scene','until','says','enter','tone','note','host','resume','factIds','plan']);
+    for(const k in sp){if(k[0]==='_'||allowed.has(k))continue;errs.push(`第 ${i+1} 镜（resume ${sp.resume}）：resume 镜头只写通用字段（scene、until、says、enter、note），不要重复写 ${k}`);}
+    return;
+   }
    const def=SCENES[sp?.scene];if(!def||sp.scene==='custom')return;
    ids=idsOf(sp);
    const known=knownOf(def),tag=`第 ${i+1} 镜（${sp.scene}）`,can=()=>[...known].filter(x=>!FREE.includes(x)&&def.help?.[x]!=null).join('、');
@@ -329,7 +334,7 @@ async function use(F){
   });
   return {errs,warns};
  }
- K.film=async list=>{
+ K.film=async (list,opts={})=>{
   if(!Array.isArray(list)||!list.length)throw Error('K.film([...]) 要一张镜头表（数组，每一镜一个对象）');
   if(window.KIT.X)list=await KIT.X.resolveFacts(list);
   const errs=[];list.forEach((sp,i)=>checkTimes(sp,`第 ${i+1} 镜`,errs));
@@ -338,18 +343,52 @@ async function use(F){
   if(errs.length)throw Error(`镜头表有 ${errs.length} 处写错了：\n`+errs.join('\n'));
   ck.warns.forEach(warn);
   await Promise.all([...scanImgs(list)].map(loadImg));
-  let t0=0;const out=[];
+  let t0=0;const out=[],kept=new Map();
+  const AUTO=opts.autoEnter!==false;
   for(let i=0;i<list.length;i++){
-   const sp=list[i],tag=`第 ${i+1} 镜（${sp.scene??'?'}${sp.says?`：${sp.says}`:''}）`,def=SCENES[sp.scene];
+   const sp=list[i],last=i===list.length-1;
+   // ---------- resume：接着之前 keep 的场景继续播（不重新进场、动画时钟在主持人镜头期间暂停） ----------
+   if(sp.resume!=null){
+    if(typeof sp.resume!=='string'||!kept.has(sp.resume))throw Error(`第 ${i+1} 镜（resume ${sp.resume}）：前面没有带 keep:'${sp.resume}' 的场景`);
+    const st=kept.get(sp.resume),tag=`第 ${i+1} 镜（resume ${st.scene}${sp.says?`：${sp.says}`:''}）`;
+    if(sp.scene!=null&&sp.scene!==st.scene)throw Error(`${tag}：resume 要接回同一个场景 ${st.scene}，不能改成 ${sp.scene}`);
+    if(sp.until==null&&!last)throw Error(`${tag}：要写 until（这一镜到哪一刻结束，比如 '@b05'——下一句开口）`);
+    const t1=sp.until==null?F.T.duration:T(sp.until);
+    if(t1<=t0+.3)throw Error(`${tag}：until ${sp.until} = ${t1.toFixed(2)} 秒，比这一镜开始的 ${t0.toFixed(2)} 秒早，或者短于 0.3 秒`);
+    const enter=sp.enter??'cut';if(!ENTERS.includes(enter))throw Error(`${tag}：enter 只能是 ${ENTERS.join(' / ')}`);
+    const p=st.p,c={i,t0,t1,d:t1-t0,T,K,p,enter,prev:out[i-1]?.f??null,tag,warn:m=>warn(`${tag}：${m}`)};
+    c.at=v=>v==null?null:T(v);
+    c.bg=(t,cam,camp,o={})=>enter==='flat'&&c.prev?MV.layFlat(t,{t0:c.t0,d:.7,html:MV.still(c.prev,c.t0-.01),why:sp.says}):L(cam,camp,o.z??.25,o.html??stage(o),{zi:0});
+    const baseR=t=>st.base(st.pausedAbs+(t-t0));
+    const f=wrapEnter(baseR,c);
+    F.shot(t0,t1,f);
+    st.pausedAbs+=(t1-t0);
+    if(sp.keep!=null){if(typeof sp.keep!=='string')throw Error(`${tag}：keep 要写字符串 id`);if(sp.keep!==sp.resume&&kept.has(sp.keep))throw Error(`${tag}：keep 的 id「${sp.keep}」已经被占用了`);kept.set(sp.keep,st);}
+    out.push({i,scene:st.scene,t0,t1,says:sp.says??st.p.says??'',enter,f,p,resume:sp.resume});
+    t0=t1;continue;
+   }
+   const tag=`第 ${i+1} 镜（${sp.scene??'?'}${sp.says?`：${sp.says}`:''}）`,def=SCENES[sp.scene];
    if(!def)throw Error(`${tag}：没有这个场景。能用的：${Object.keys(SCENES).join('、')}`);
-   const last=i===list.length-1;
    if(sp.until==null&&!last)throw Error(`${tag}：要写 until（这一镜到哪一刻结束，比如 '@b05'——下一句开口）`);
    const t1=sp.until==null?F.T.duration:T(sp.until);
    if(t1<=t0+.3)throw Error(`${tag}：until ${sp.until} = ${t1.toFixed(2)} 秒，比这一镜开始的 ${t0.toFixed(2)} 秒早，或者短于 0.3 秒`);
    const p={...(def.defaults??{}),...sp};
    for(const k of def.need??[])if(p[k]==null)throw Error(`${tag}：缺参数 ${k}${def.help?.[k]?`（${def.help[k]}）`:''}`);
-   const enter=sp.enter??'cut';if(!ENTERS.includes(enter))throw Error(`${tag}：enter 只能是 ${ENTERS.join(' / ')}`);
-   const c={i,t0,t1,d:t1-t0,T,K,p,enter,prev:out[i-1]?.f??null,tag,warn:m=>warn(`${tag}：${m}`)};
+   // 智能转场：显式写 enter 优先；没写时按前后镜头类型自动选（K.film(list,{autoEnter:false}) 可关掉）
+   const prev=out[i-1];
+   let enter,enterAuto=false;
+   if(sp.enter!=null)enter=sp.enter;
+   else if(!AUTO||!prev)enter='cut';
+   else{
+    enterAuto=true;
+    const prevScene=prev.scene,curFlat=typeof def.flat==='function'?!!def.flat(p):!!def.flat;
+    if(sp.scene==='host'||prevScene==='host'||['title','statement'].includes(sp.scene))enter='cut';
+    else if(sp.scene==='person'&&prevScene==='person')enter=prev.enter==='push'?'push-right':prev.enter==='push-right'?'push':'push';
+    else if(curFlat&&!['title','statement'].includes(prevScene)&&prev.enter!=='flat')enter='flat';
+    else enter='cut';
+   }
+   if(!ENTERS.includes(enter))throw Error(`${tag}：enter 只能是 ${ENTERS.join(' / ')}`);
+   const c={i,t0,t1,d:t1-t0,T,K,p,enter,prev:prev?.f??null,tag,warn:m=>warn(`${tag}：${m}`)};
    c.at=v=>v==null?null:T(v);
    // 画风的硬规矩：写了也照默认画，只提醒
    if(sp.tone!=null&&!TONE[sp.tone])c.warn(`tone:'${sp.tone}' 不再当整屏底色，按 navy 画（底色只有 navy / charcoal / wine；公司颜色写在 color 里）`);
@@ -364,17 +403,26 @@ async function use(F){
    if(def.prep)await def.prep(p,c);
    def.check?.(p,c);
    const base=def.make(p,c);
-   const f=wrapEnter(!def.vert&&KIT.X?KIT.X.decorate(base,p,c):base,c);
+   const decorated=!def.vert&&KIT.X?KIT.X.decorate(base,p,c):base;
+   const f=wrapEnter(decorated,c);
    F.shot(t0,t1,f);
-   out.push({i,scene:sp.scene,t0,t1,says:sp.says??'',enter,f,p});
+   out.push({i,scene:sp.scene,t0,t1,says:sp.says??'',enter,f,p,enterAuto});
+   if(sp.keep!=null){
+    if(typeof sp.keep!=='string')throw Error(`${tag}：keep 要写字符串 id`);
+    if(kept.has(sp.keep))throw Error(`${tag}：keep 的 id「${sp.keep}」已经被占用了`);
+    kept.set(sp.keep,{scene:sp.scene,def,p,base:decorated,pausedAbs:t1});
+   }
    t0=t1;
   }
   lint(out);
   K.shots=out;
   const reportShot=s=>{
    const row={i:s.i,scene:s.scene,t0:+s.t0.toFixed(2),t1:+s.t1.toFixed(2),says:s.says,enter:s.enter};
-   if(s.p._review)Object.assign(row,{keyframes:s.p._review,host:s.p.host,plan:s.p.plan??{},
+   if(s.enterAuto)row.enterAuto=true;
+   if(s.resume)row.resume=s.resume;
+   if(s.p._review&&!s.resume)Object.assign(row,{keyframes:s.p._review,host:s.p.host,plan:s.p.plan??{},
      facts:A(s.p.factIds),assets:[...scanImgs(s.p)]});
+   else if(s.resume)Object.assign(row,{host:s.p.host,plan:s.p.plan??{},facts:A(s.p.factIds),assets:[...scanImgs(s.p)]});
    return row;
   };
   window.KIT_REPORT={shots:out.map(reportShot),warns:K.warns};

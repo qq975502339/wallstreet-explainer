@@ -65,6 +65,12 @@ elements: [
 
 occurrence 从 1 起。kind 支持 hl、under、box、spot、none。手动 r 用 [x,y,宽,高] 或多行框数组。截图默认采用元数据 cssW 指定的 CSS 像素宽度，手工量原图时用 coords 为 image。meta 指向 news.json 时另给 newsId。默认跟随每个标注滚动，手动 scroll 使用 at、y 和 d。自排文字 mock 用 title、body、source、date，关键词由浏览器实测。注意核对滚动后落点和停留时间。
 
+## 选题视觉设计表、跨镜头复用与智能转场
+
+1. 先填写片目录 `visual.md`（模板 `starter/visual.md`），规划选题、视觉主张、主隐喻、主道具（`sticker25d`）、辅助道具、贯穿元素、背景方案、实拍与证据、配色画风、禁用项；运行 `node scripts/plan.mjs <片目录> --visual` 校验并导出 `visual.json`。`--check` 会在缺表或未填完时提醒。
+2. 跨镜头复用：在要保留的镜头写 `keep:'cost'`，切去主持人或别的镜头后，写 `{scene:'…', resume:'cost', until:'@b…', says:'…'}` 接回来（不重复写场景参数）；动画时钟在切走期间暂停，回来继续原状态，不重新进场。
+3. 智能转场：横屏镜头不写 `enter` 时，按前后镜头类型自动分配（如上一镜讲完、当前为 `number`/`chart` 等可倒桌面场景时用 `flat`；`person`→`person` 交替 `push`/`push-right`；避开连续同种非 `cut`）。显式 `enter` 优先；`K.film(list,{autoEnter:false})` 可关闭。`--check` 的接法列带 `*` 为自动选择。
+
 ## 事实、导演表与交付检查
 
 1. 在片目录 facts.md 的 JSON 块中写入 ID 对象。例如 `{"F01":{"text":"演算输入","value":20,"unit":"杯","date":"示例期","source":"示例账单第 1 行","status":"draft"}}`。核实后改为 verified。程序校验字段和引用，无法验证来源真伪。
