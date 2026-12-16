@@ -82,7 +82,8 @@ async function use(K,o={}){
  HOST.name=o.name??'host';
  HOST.fps=o.fps??window.timeline?.fps??30;   // 口播帧按原片帧率抽，片子也按这个帧率渲染（host_timeline.py 写进 timeline.json）
  const F=K.F;
- HOST.frames=F.CL[HOST.name]??0;if(!HOST.frames)throw Error(`口播帧没有登记：assets/clips/counts.json 里要有 "${HOST.name}": 帧数（footage.py extract 或 ffmpeg 按原片帧率抽）`);
+ HOST.frames=F.CL[HOST.name]??0;
+ if(!HOST.frames){HOST.frames=1;K.warns.push(`口播帧没有登记：assets/clips/counts.json 里要有 "${HOST.name}": 帧数（生成数字人帧之前可以先用 render.mjs --host-shots 导镜头；正式渲染前跑 gen_host.py 或 footage.py extract）`);}
  try{HOST.box=await fetch(`assets/cut/${HOST.name}/box.json`).then(r=>r.json());}catch{HOST.box=null;}
  if(!HOST.box)console.warn('[host] 没有抠像（assets/cut/host/box.json）：挂墙上的东西、身后换世界都要抠像，先跑 matte.py + matte_clean.py');
  if(o.faceY)FACE.y=o.faceY;

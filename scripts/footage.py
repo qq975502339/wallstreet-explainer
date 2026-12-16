@@ -12,14 +12,37 @@ clips.json：{"out": "film/assets/clips", "clips": {"jensen_gtc": ["src.mp4", 59
   zoom/ax/ay：放大裁掉台标或角标，ax/ay 是保留的锚点（0 左/上，1 右/下）
 
 踩过的坑：
-- yt-dlp 过 90 天就会被 YouTube 403，先 pip install -U yt-dlp。
+- yt-dlp 过 90 天就会被 YouTube 403，先更新 yt-dlp。
 - --section 下的片段偶尔音轨有解码错误（ffmpeg 报 aac decode_band_types），原声一定用 wave 查一遍；坏了就 --audio 单独再下。
 - Whisper 给的词时间会提前或推后零点几秒，原声的入点出点以 wave 为准：开口前留 0.05 秒，句尾等最后一个字的能量落下去。
 - 原片里可能有一段数字静音（-80dB 以下），截进去会突然“断电”，听着像异响。
 - 抽帧的出点别压在镜头切点上，最后一帧会露出下一个镜头；停住时就停在这最后一帧上。
+
+yt-dlp 用哪个：优先桌面端 C:\\Users\\DELL\\Desktop\\yt-dlp\\yt-dlp.exe（它旁边的 yt-dlp.conf 和 cookies 会自动生效），
+其次环境变量 / .env 里的 YTDLP_BIN，最后才是 PATH 里的 yt-dlp。
 """
-import json, subprocess, sys
+import json, os, shutil, subprocess, sys
 from pathlib import Path
+from env_util import load_env
+
+load_env()
+
+
+def ytdlp():
+    """桌面端优先：桌面文件夹里的 exe 会自动读同目录的 yt-dlp.conf（cookies、js-runtimes）。"""
+    cand = os.environ.get('YTDLP_BIN')
+    if cand and Path(cand).is_file():
+        return cand
+    desktop = Path.home() / 'Desktop' / 'yt-dlp' / 'yt-dlp.exe'
+    if desktop.is_file():
+        return str(desktop)
+    found = shutil.which('yt-dlp')
+    if found:
+        return found
+    sys.exit('找不到 yt-dlp：把 yt-dlp.exe 放到桌面 yt-dlp 文件夹，或在 .env / 环境变量里写 YTDLP_BIN')
+
+
+YTDLP = ytdlp()
 
 def run(cmd, **kw): return subprocess.run(cmd, **kw)
 def ffdur(f): return float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(f)]))
@@ -30,12 +53,13 @@ def opt(name, default=None, cast=str):
 cmd = sys.argv[1] if len(sys.argv) > 1 else ''
 if cmd == 'search':
     q, n = sys.argv[2], opt('-n', 8, int)
-    run(['yt-dlp', '--flat-playlist', '--no-warnings', '--print', '%(id)s | %(duration_string)s | %(channel)s | %(title)s', f'ytsearch{n}:{q}'])
+    run([YTDLP, '--flat-playlist', '--no-warnings', '--print', '%(id)s | %(duration_string)s | %(channel)s | %(title)s', f'ytsearch{n}:{q}'])
 elif cmd == 'get':
     vid = sys.argv[2]; url = vid if vid.startswith('http') else f'https://www.youtube.com/watch?v={vid}'
     name = opt('-o', vid if not vid.startswith('http') else 'clip')
     fmt = 'bestaudio[ext=m4a]/bestaudio' if '--audio' in sys.argv else 'bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080]'
-    c = ['yt-dlp', '-f', fmt, '-o', f'{name}.%(ext)s', '--no-warnings']
+    # 桌面端 yt-dlp.conf 里写了 --merge-output-format mkv：这里显式改回 mp4，后面 ffmpeg 抽帧/剪原声都按 mp4 取
+    c = [YTDLP, '-f', fmt, '--merge-output-format', 'mp4', '-o', f'{name}.%(ext)s', '--no-warnings']
     if opt('--section'): c += ['--download-sections', '*' + opt('--section')]
     run(c + [url])
 elif cmd == 'sheet':

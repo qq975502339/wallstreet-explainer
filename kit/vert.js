@@ -10,7 +10,7 @@ const W=1080,H=1920,ZH=1574;
 const A=v=>v==null?[]:Array.isArray(v)?v:[v];
 const plain=s=>String(s??'').replace(/<[^>]+>/g,'');
 const V={skin:'dark',brand:'',bar:true,K:null,pattern:'chart'};
-const HOST={on:false,name:'host',fps:30,frames:0,cut:false,cx0:960,faceY:330,sw:1920,sh:1080,bright:1};
+const HOST={on:false,name:'host',fps:30,frames:0,cut:false,cx0:960,faceY:330,sw:1920,sh:1080,bright:1,avatarSpan:null};
 
 // ---------- 小工具 ----------
 // 出现：还没到时刻返回 null（不画），到了返回 style 片段
@@ -68,7 +68,9 @@ const needHost=c=>{if(!HOST.on)throw Error(`${c.tag}：这个场景要口播素�
 // 景别：z 放大倍数（1 = 人高正好铺满画面区），x 人往左右挪（-1..1）。脸落在画面区 31% 高的地方
 const hfil=()=>HOST.bright!==1?`;filter:brightness(${HOST.bright}) saturate(1.06)`:'';
 function hgeo(z=1,x=0){
- const s=ZH/HOST.sh*z;let l=W/2-HOST.cx0*s+x*250,tp=ZH*.31-HOST.faceY*s;
+ // 16:9 原片：按高度铺满画面区再左右裁；竖屏原片（数字人 9:16）：宽高都铺满，上下裁
+ const portrait=HOST.sw<HOST.sh, s=(portrait?Math.max(W/HOST.sw,ZH/HOST.sh):ZH/HOST.sh)*z;
+ let l=W/2-HOST.cx0*s+x*250,tp=ZH*.31-HOST.faceY*s;
  l=Math.min(0,Math.max(W-HOST.sw*s,l));tp=Math.min(0,Math.max(ZH-HOST.sh*s,tp));
  return `position:absolute;left:${f1(l)}px;top:${f1(tp)}px;width:${f1(HOST.sw*s)}px;height:${f1(HOST.sh*s)}px${hfil()}`;
 }
@@ -80,7 +82,9 @@ function zoomer(p,c){
 const hostBox=(t,z,x,mid='')=>`<div class="v-hbox" style="left:0;top:0;width:${W}px;height:${ZH}px"><img src="${roomSrc(t)}" style="${hgeo(z,x)}">${mid}${mid&&HOST.cut?`<img src="${cutSrc(t)}" style="${hgeo(z,x)}">`:''}</div>`;
 // 角上的圆头像：全屏素材时她留在画面里
 function avatar(t,cx=902,cy=350,d=236,cls='ring'){
- const s=d/600,l=d/2-HOST.cx0*s,tp=d/2-(HOST.faceY+40)*s;
+ const portrait=HOST.sw<HOST.sh, span=HOST.avatarSpan??(portrait?Math.max(360,HOST.sw*.45):600);
+ const ay=portrait?HOST.faceY+20:HOST.faceY+40;
+ const s=d/span,l=d/2-HOST.cx0*s,tp=d/2-ay*s;
  return `<div class="v-hbox ${cls}" style="left:${f1(cx-d/2)}px;top:${f1(cy-d/2)}px;width:${d}px;height:${d}px;border-radius:${cls==='ring'?'50%':'22px'}"><img src="${roomSrc(t)}" style="position:absolute;left:${f1(l)}px;top:${f1(tp)}px;width:${f1(HOST.sw*s)}px${hfil()}"></div>`;
 }
 
@@ -192,11 +196,15 @@ window.KIT_VERT={S,V,HOST,PAT,CC,ccard,topOf,ARCS,W,H,ZH,A,plain,pop,times,fitH,
   if(!['dark','paper'].includes(V.skin))throw Error(`KIT_VERT.use 的 skin 只能是 'dark' 或 'paper'，现在是 ${V.skin}`);
   if((window.STAGE?.w??1920)!==W)throw Error('竖屏片的 index.html 里要先写 <script>window.STAGE={w:1080,h:1920}</script>（用 new_film.mjs --vertical 建的片子自带）');
   if(o.host){const h=o.host===true?{}:o.host;
-   HOST.name=h.name??'host';HOST.fps=h.fps??30;if(h.faceY)HOST.faceY=h.faceY;HOST.bright=h.bright??1;
-   HOST.frames=K.F.CL[HOST.name]??0;if(!HOST.frames)throw Error(`口播帧没有登记：assets/clips/counts.json 里要有 "${HOST.name}": 帧数（ffmpeg 按原片帧率抽到 assets/clips/${HOST.name}/0001.jpg…）`);
+   HOST.name=h.name??'host';HOST.fps=h.fps??30;HOST.bright=h.bright??1;
+   HOST.frames=K.F.CL[HOST.name]??0;
+   if(!HOST.frames){HOST.frames=1;K.warns.push(`口播帧没有登记：assets/clips/counts.json 里要有 "${HOST.name}": 帧数（生成数字人帧之前可以先用 render.mjs --host-shots 导镜头；正式渲染前跑 gen_host.py 或 ffmpeg 抽帧）`);}
    let box=null;try{const r=await fetch(`assets/cut/${HOST.name}/box.json`);if(r.ok)box=await r.json();}catch{}
-   HOST.cut=!!box;HOST.sw=box?.src_w??h.w??1920;HOST.sh=box?.src_h??h.h??1080;
-   const cx=(box?.cx??[]).filter(v=>v!=null).sort((a,b)=>a-b);HOST.cx0=h.cx??(cx.length?cx[cx.length>>1]:HOST.sw/2);
+   let meta=null;try{const r=await fetch(`assets/clips/${HOST.name}/meta.json`);if(r.ok)meta=await r.json();}catch{}
+   HOST.cut=!!box;HOST.sw=h.w??box?.src_w??meta?.w??1920;HOST.sh=h.h??box?.src_h??meta?.h??1080;
+   HOST.faceY=h.faceY??meta?.faceY??(HOST.sw<HOST.sh?Math.round(HOST.sh*.31):330);
+   HOST.avatarSpan=h.avatarSpan??meta?.avatarSpan??null;
+   const cx=(box?.cx??[]).filter(v=>v!=null).sort((a,b)=>a-b);HOST.cx0=h.cx??(cx.length?cx[cx.length>>1]:meta?.cx??HOST.sw/2);
    HOST.on=true;
   }
   // 字幕一行放不下的句子：竖屏一行 12–14 个字

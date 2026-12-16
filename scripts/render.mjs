@@ -8,6 +8,7 @@
 //   node render.mjs --dir film --video --h 1080           # 成片画面
 //   node render.mjs --dir film --moves [--prev 上一条/out/moves.json]   # 手法用量：每镜用了哪些手法、有没有连着用、和上一条片像不像（out/moves.json）
 //   node render.mjs --dir film --check                    # 模板档：查镜头表（每镜的场景、时长、says、提醒），几秒钟，不渲染
+//   node render.mjs --dir film --host-shots               # 导出她出镜的镜头清单 out/host_shots.json（gen_host.py 按它逐段生成数字人）
 //   node render.mjs --dir film --sheet                    # 每一镜的开头、中间、末尾三帧拼一张图（out/sheet.png），交片前自己先看
 //   --page index2.html 换一个入口页；--out 目录 换输出目录（默认 <dir>/out）
 // 页面要求：seek 是确定的（同一个 t 永远画出同一帧，不依赖播放时间、不用 CSS 动画），并且 await 图片解码与字体。
@@ -109,7 +110,7 @@ async function page() {
   const p = await b.newPage({viewport: {width: VW, height: VH}}); const errs = [], warns = [];
   p.on('pageerror', e => errs.push(e.message));
   p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); else if (m.type() === 'warning' && /^\[(moves|kit)\]/.test(m.text())) warns.push(m.text()); });
-  p.on('requestfailed', q => errs.push('请求失败 ' + q.url())); p.on('response', s => { if (s.status() >= 400) errs.push(s.status() + ' ' + s.url()); });
+  p.on('requestfailed', q => errs.push('请求失败 ' + q.url())); p.on('response', s => { if (s.status() >= 400 && !/\/(box|meta)\.json(\?|$)/.test(s.url())) errs.push(s.status() + ' ' + s.url()); });
   await p.goto(`http://127.0.0.1:${port}/${PAGE}`);
   try { await p.evaluate(() => window.ready); }
   catch (e) {
@@ -150,6 +151,25 @@ if (has('--check')) {
   console.log(r.warns.length ? `\n要看一眼（${r.warns.length} 条）：\n- ` + r.warns.join('\n- ') : '\n没有要提醒的。');
   console.log('过了不等于好看：再跑 --sheet 看图。');
   process.exit(errs.length ? 2 : 0);
+}
+// ---------- 模板档：导出她出镜的镜头，给数字人生成用（每镜一段，不生成整条长视频） ----------
+if (has('--host-shots')) {
+  const {b, p, errs} = await page();
+  const r = await p.evaluate(() => window.KIT_REPORT ?? null);
+  await b.close(); server.close();
+  // 数字人帧还没生成时，口播帧 404 是正常的；只报别的页面错误
+  const realErrs = errs.filter(e => !/assets\/(clips|cut)\/[^/]+\/\d+\.(jpg|png)/.test(e));
+  if (realErrs.length) console.log('页面报错（先修）：\n- ' + [...new Set(realErrs)].slice(0, 8).join('\n- '));
+  if (!r) { console.log('页面里没有镜头表：film.js 没用 K.film'); process.exit(1); }
+  const shots = r.shots.filter(s => s.host).map(s => ({i: s.i, id: `shot${String(s.i + 1).padStart(2, '0')}`, scene: s.scene, t0: s.t0, t1: s.t1, host: s.host, says: s.says ?? ''}));
+  fsSync.writeFileSync(path.join(out, 'host_shots.json'), JSON.stringify({shots}, null, 1));
+  if (!shots.length) console.log('镜头表里没有她出镜的镜头（scene:host / host:pip|window / v-host / 带 host 的组件）：不用生成数字人');
+  else {
+    console.log('镜  时间            时长   样子      says');
+    for (const s of shots) console.log(`${String(s.i + 1).padStart(2)}  ${s.t0.toFixed(1).padStart(5)}–${s.t1.toFixed(1).padEnd(6)} ${(s.t1 - s.t0).toFixed(1).padStart(4)}s  ${String(s.host).padEnd(8)} ${s.says}`);
+    console.log(`\n${shots.length} 镜 → ${path.join(out, 'host_shots.json')}（每镜一段，单镜必须 <15 秒）`);
+  }
+  process.exit(realErrs.length ? 2 : 0);
 }
 // ---------- 模板档：每一镜开头、中间、末尾三帧拼一张图 ----------
 if (has('--sheet')) {

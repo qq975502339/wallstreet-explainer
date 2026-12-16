@@ -62,6 +62,18 @@
 - 背景和人分得开（逐帧抠像要干净）：`scripts/matte.py` + `matte_clean.py`，846 帧 CPU 上约 16 分钟。
 - 数字人 / AI 生成的口播也行，注意识别出来的字：《打仗黄金反而跌》开头那句识别成"最近大黄可得劲了"，字幕按"黄金"写了，要请用户听一下她到底说的什么。
 
+## 只有一张图：用图片 + 配音生成数字人
+
+用户没有口播视频、只上传了一张人物图片时，用 `scripts/gen_host.py` 按**她出镜的镜头逐段生成**（不生成一整条长视频）：
+
+1. `script.json` 用 `"tts": "qwen"` 跑 `temp_voice.py` 出配音 + `timeline.json`（没有 `timeline.host`，声音就用这些 TTS wav）。
+2. 正常写 `film.js`：她出镜的镜头写 `scene:'host'` / `host:'pip'|'window'`（竖屏 `v-host` / 带 `host` 的 `vpro` 组件）。
+3. `node scripts/render.mjs --dir <片> --host-shots` 导出 `out/host_shots.json`（只列她出镜的镜头）。**单镜必须 <15 秒**：超了 `gen_host.py` 直接报错，在 `film.js` 里加 `until` 把这镜拆成两镜再导出。
+4. `python scripts/gen_host.py <片> --image <图> [--dry-run]`：每镜切出该时段的配音 wav，上传图片和音频，调 AutoDL `minimax_h3_zm_u24`（横屏 `768p横` / 竖屏 `768p竖`，按片子横竖自动选，可用 `--orientation`/`--resolution` 覆盖），下载视频后按时间线 fps 抽帧，写进 `assets/clips/host/` 的全局帧号（没出镜的时段用相邻帧顶住），同时更新 `counts.json` 和 `meta.json`。
+5. 之后照常 `--check / --sheet / --video`、`mix.py`。声音用 TTS 轨（不要用生成视频自带的音轨）。竖屏帧是 1080×1920，`kit/vert.js` 会读 `meta.json` 按竖屏原片铺满画面区；脸的位置可用 `--cx` / `--face-y` 调。
+6. 挂墙照片、`swap` 换世界、竖屏 `behind` 需要她的逐帧抠像：生成帧后再跑 `matte.py` + `matte_clean.py`；只用 `host` / `pip` / `window` / `v-host` 不需要。
+7. AutoDL 配置放项目根目录 `.env`（`AUTODL_BASE_URL`、`AUTODL_API_KEY`、`AUTODL_WORKFLOW=minimax_h3_zm_u24`），模板见 `.env.example`。`gen_host.py` 按官方文档把令牌原样放进 `Authorization` 头，图和音频默认转成 base64 data URI 直接提交（不需要上传接口）；要改用公网 URL 时可配 `AUTODL_UPLOAD_URL` / `AUTODL_UPLOAD_CMD`，或 `AUTODL_IMAGE_URL`，地址可用 `AUTODL_SUBMIT_URL` / `AUTODL_RESULT_URL` 覆盖。同一镜头参数没变会复用已有 `host_gen/<镜头>/clip.mp4`，中途断了重跑会续查 `task_id`；`--offline` 只用已有 clip 抽帧。
+
 ## 声音
 
 - 人声就是口播原片的声音（`mix.py` 看到 `timeline.host` 自动整条进），配乐压在下面（`gain` -15，侧链让路），音效只点在"换"的地方：

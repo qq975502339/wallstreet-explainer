@@ -423,6 +423,9 @@ async function use(F){
    if(s.p._review&&!s.resume)Object.assign(row,{keyframes:s.p._review,host:s.p.host,plan:s.p.plan??{},
      facts:A(s.p.factIds),assets:[...scanImgs(s.p)]});
    else if(s.resume)Object.assign(row,{host:s.p.host,plan:s.p.plan??{},facts:A(s.p.factIds),assets:[...scanImgs(s.p)]});
+   // 她出镜的镜头（数字人生成按这些镜头逐段生成，见 scripts/gen_host.py）
+   const onHost=s.scene==='host'||s.scene.startsWith('v-host')||!!s.p.host||!!s.p._av||!!s.p._hostOn||((s.scene==='v-clip'||s.scene==='v-full')&&s.p.avatar!==false&&(s.scene==='v-clip'||s.p.avatar));
+   if(onHost)row.host=s.scene==='host'||s.scene.startsWith('v-host')?'room':(s.p.host??(s.p._av?'avatar':true));
    return row;
   };
   window.KIT_REPORT={shots:out.map(reportShot),warns:K.warns};

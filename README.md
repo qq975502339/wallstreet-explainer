@@ -70,6 +70,7 @@
 给它一个选题，它会自己写文案、找素材、配音、出片：
 
 - 有口播视频（真人或数字人），就围着人做：证据挂在人身后的墙上，讲细节时人缩到角上的小窗。
+- 只有一张人物图片时，用千问 Token Plan 配音（`qwen-audio-3.0-tts-plus` 龙安灵心）+ AutoDL `minimax_h3_zm_u24` 数字人按她出镜的镜头逐段生成（横竖屏都支持，每段 <15 秒），不走整条长视频。
 - 没有口播视频，就把新闻里的当事人抠出来，站在大字前面。
 - 素材自己去视频网站找，新闻网页自己截，关键句刷黄。
 - 数字和钱的关系用大字、柱子、图表演出来。
@@ -102,7 +103,7 @@ npm install && npx playwright install chromium
 用 wallstreet-explainer 做一条 1 分钟的片子，讲 AI 到底有多烧钱
 ```
 
-有口播视频就一起发给它。没有的话，它先用 `edge-tts` 临时配音，画面定了再换成你的配音。
+有口播视频就一起发给它。没有的话，它先用 `edge-tts` 临时配音（也可以在 `script.json` 写 `"tts": "qwen"` 改用千问 Token Plan 的 `qwen-audio-3.0-tts-plus` 龙安灵心音色），画面定了再换成你的配音。上传一张人物图片 + 文案时，可用 `scripts/gen_host.py` 逐镜生成数字人出镜片段（配置见 `.env.example`：千问 Token Plan、AutoDL 上传与工作流）。生成道具贴纸默认用千问 `qwen-image-3.0-pro`，`--provider codex` 退回本机 Codex CLI。密钥统一放项目根目录 `.env`（不进仓库）。
 
 也可以手动建一个新片目录：横屏跑 `node scripts/new_film.mjs <目录>`，竖屏加 `--vertical`（`--demo-v` 可以先看全部竖屏场景长什么样）。
 
@@ -112,7 +113,9 @@ npm install && npx playwright install chromium
 
 | 问题 | 办法 |
 | :--- | :--- |
-| `yt-dlp`、`edge-tts` 报 403 | `pip install -U yt-dlp edge-tts` |
+| `yt-dlp`、`edge-tts` 报 403 | 更新 yt-dlp / `pip install -U edge-tts`；`footage.py` 优先用桌面端 `C:\Users\DELL\Desktop\yt-dlp\yt-dlp.exe`（自动带同目录 `yt-dlp.conf` 的 cookies），可用 `.env` 的 `YTDLP_BIN` 改路径 |
+| 千问 TTS / 生图报 401 或缺少 Key | 在项目根目录 `.env` 写 `TOKEN_PLAN_API_KEY=sk-sp-...`，模板见 `.env.example` |
+| 数字人生成 | 在 `.env` 写 `AUTODL_API_KEY`（AutoDL 令牌，分组选 ComfyUI/H3）；图和音频默认直接以 base64 data URI 提交，不需要上传接口。要改用公网 URL 时可写 `AUTODL_UPLOAD_URL` / `AUTODL_UPLOAD_CMD`；接口地址可覆盖 `AUTODL_SUBMIT_URL` / `AUTODL_RESULT_URL` |
 | 抠人报错 | 装 `onnxruntime-gpu`（N 卡）或 `onnxruntime` |
 | 逐字对齐太慢 | 用 N 卡跑 `faster-whisper`，或设 `WHISPER_MODEL` 指本地模型 |
 | 字体不在 `fonts/` | 在 `scripts/local.json` 写 `"fonts_dir": "<路径>"` |

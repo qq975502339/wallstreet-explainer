@@ -9,7 +9,9 @@
 
 ## 配音：先用临时语音
 
-**第一步：临时配音**（`scripts/temp_voice.py`）。用免费的 edge-tts（默认“云希” `zh-CN-YunxiNeural`）给每句话出一条，同时生成 `timeline.json`，里面有每个字的时刻、原声插段和片名的位置。画面全部挂在这些字的时刻上（`cue(句id, '词')`），所以后面换了配音，画面会自动顺延。
+**第一步：临时配音**（`scripts/temp_voice.py`）。默认用免费的 edge-tts（“云希” `zh-CN-YunxiNeural`）给每句话出一条，同时生成 `timeline.json`，里面有每个字的时刻、原声插段和片名的位置。画面全部挂在这些字的时刻上（`cue(句id, '词')`），所以后面换了配音，画面会自动顺延。
+
+也可以用千问 Token Plan 的 `qwen-audio-3.0-tts-plus`（龙安灵心音色）：在 `script.json` 顶层写 `"tts": "qwen"`（不写 `voice` 时默认 `longanlingxin`，也可写环境变量 `QWEN_TTS_VOICE` / `QWEN_TTS_MODEL` 覆盖），并在项目根目录 `.env` 写 `TOKEN_PLAN_API_KEY=sk-sp-...`（模板 `.env.example`）。千问返回整段 wav，脚本会切静音后用 faster-whisper 逐字对齐；没装好对齐模型时会退成按字数均匀分配并提示，装好后跑 `temp_voice.py script.json --asr` 重新对齐。`rate` 支持 `"+10%"` 这种写法。
 
 **第二步：正式配音**（文案和画面都定了以后）。正式配音可以是任何 TTS、克隆音色或真人录音，每句存成 `voice/<句子id>.final.wav`，然后：
 
@@ -23,6 +25,7 @@ python scripts/temp_voice.py film/script.json --asr
 - 每句先切掉首尾静音，再按 `gap` 留停顿，一般 0.35 秒，换段处 0.5 秒。不切静音的话，每句前后会带 0.2–0.6 秒空白，再加上停顿，节奏会时长时短。
 - **保持原速，不要用 atempo 事后加速。** 切掉静音后再拉到 1.1 倍，听感会很急促。要说得快一点，就在生成时调语速（edge-tts 的 `rate`，或正式 TTS 自己的语速参数）。
 - 逐字对齐的键用完整的句子编号。只截前几个字符当键的话，“b10b”会覆盖“b10”，字幕和卡点就全错了。
+- 数字人片（只有一张上传图）：`timeline.json` 不要写 `host`（那是整条口播原片的声音），混音会用每句的 TTS wav；画面由 `gen_host.py` 按她出镜的镜头逐段生成，详见 `references/presenter.md`。
 
 ## 原声
 

@@ -13,6 +13,8 @@
 
 ## 找片到抽帧（`scripts/footage.py`）
 
+yt-dlp 优先用桌面端 `C:\Users\DELL\Desktop\yt-dlp\yt-dlp.exe`（会自动读同目录的 `yt-dlp.conf` 和 cookies），找不到再用 PATH 里的；可用环境变量 / `.env` 的 `YTDLP_BIN` 指定别的路径。
+
 1. `search "关键词"`：带上公司名和 b-roll、keynote、official、data center 这类词，看频道名，挑官方的。
 2. `get <id>`：下载 1080p。长视频（发布会全程、播客）只下需要的那一段：`--section 01:11:40-01:12:12`。被 403 拦住时，先 `pip install -U yt-dlp`。
 3. `sheet <视频>`：拼一张带时间码的联系表，用眼睛挑镜头。挑的标准是这一镜能不能让人认出它说的是谁、是什么。

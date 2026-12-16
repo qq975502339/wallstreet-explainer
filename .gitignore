@@ -4,6 +4,7 @@ __pycache__/
 scripts/local.json
 .env
 .env.*
+!.env.example
 *.pem
 *.key
 credentials.json
