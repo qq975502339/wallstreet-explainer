@@ -29,6 +29,7 @@ const strip = () => { for (const e of document.querySelectorAll('body *')) { con
   document.documentElement.style.overflow = 'auto'; document.body.style.overflow = 'auto'; document.body.style.filter = 'none'; };
 for (const j of jobs) {
   if (ONLY.length && !ONLY.includes(j.id)) continue;
+  if(j.id==null||!String(j.id).trim()||/[\\\/]/.test(j.id))throw Error('截图 id 需要一个文件名');
   const p = await ctx.newPage();
   try { await p.goto(j.url, {waitUntil: 'domcontentloaded', timeout: 45000}); } catch (e) { console.log(j.id, '打不开', e.message.split('\n')[0]); }
   await p.waitForTimeout(5000);
@@ -38,16 +39,22 @@ for (const j of jobs) {
     if (to) { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (n.textContent.includes(to)) { el = n.parentElement; break; } }
     if (el) window.scrollTo(0, Math.max(0, el.getBoundingClientRect().top + scrollY - o)); }, [j.off ?? 140, j.to ?? null]);
   await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(1500); try { await p.evaluate(strip); } catch {}
-  const info = await p.evaluate(words => {
+  if (j.full) await p.evaluate(() => window.scrollTo({top:0,left:0,behavior:'instant'}));
+  const info = await p.evaluate(({words,full}) => {
     const h = document.querySelector('h1'); const hr = h ? h.getBoundingClientRect() : null; const hits = [];
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
-    while ((n = w.nextNode())) for (const k of words) { const i = n.textContent.indexOf(k); if (i < 0) continue;
-      const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + k.length); const bb = r.getBoundingClientRect();
-      if (bb.width > 0 && bb.top > 0 && bb.top < innerHeight) hits.push({k, tag: n.parentElement.tagName, rects: [...r.getClientRects()].map(q => [q.left, q.top, q.width, q.height].map(v => Math.round(v * 10) / 10))}); }
-    return {h1: hr ? [hr.left, hr.top, hr.width, hr.height].map(Math.round) : null, h1text: h ? h.innerText : '', hits};
-  }, j.find ?? []);
-  await p.screenshot({path: path.join(outDir, `${j.id}.png`)});
+    const terms=[...new Set(words.filter(k=>typeof k==='string'&&k))];
+    while ((n = w.nextNode())) for (const k of terms) {
+      for (let i=n.textContent.indexOf(k); i>=0; i=n.textContent.indexOf(k,i+k.length)) {
+        const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + k.length); const bb = r.getBoundingClientRect();
+        if (bb.width > 0 && bb.top >= 0 && (full || bb.bottom <= innerHeight)) hits.push({k, tag: n.parentElement.tagName, rects: [...r.getClientRects()].map(q => [q.left, q.top, q.width, q.height].map(v => Math.round(v * 10) / 10))});
+      }
+    }
+    return {cssW: full ? Math.max(innerWidth,document.documentElement.scrollWidth) : innerWidth, coords:'css', full, h1: hr ? [hr.left, hr.top, hr.width, hr.height].map(Math.round) : null, h1text: h ? h.innerText : '', hits};
+  }, {words:j.find??[],full:!!j.full});
+  await p.screenshot({fullPage:!!j.full,path: path.join(outDir, `${j.id}.png`)});
   const title = await p.title(); out[j.id] = {url: j.url, title, ...info};
+  fs.writeFileSync(path.join(outDir, j.id+'.png.boxes.json'),JSON.stringify(out[j.id],null,2));
   const blocked = /验证|captcha|apolog|blocked|access denied/i.test(title + info.h1text);
   console.log(j.id, blocked ? '【可能被拦了，看截图】' : '', '|', (info.h1text || title).slice(0, 80), '| 命中', info.hits.length);
   await p.close();

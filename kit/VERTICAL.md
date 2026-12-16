@@ -65,7 +65,7 @@
 | `hammer` | 举起、砸在底座上、收走（拍板、敲定） | 槌头在左、柄朝右的横图；`block` 是底座 |
 | `bills` | 一张张喷上来在空中翻（钞票、传单） | 一张平的图；`layer:'behind'` 放她身后，`big:true` 是镜头前虚的几张 |
 
-图从哪来：真照片（Wikimedia Commons 的 CC0、公有领域）用 `scripts/cut_img.py` 抠；找不到就用 `scripts/gen_prop.sh` 生图（三维小道具、浅灰平底；第 4 个参数写这条片的颜色），再抠。出处记进 `assets/img/credits.json`。
+图从哪来：真照片（Wikimedia Commons 的 CC0、公有领域）用 `scripts/cut_img.py` 抠；需要解释性道具时用 `scripts/gen_prop.py` 生成 sticker25d 透明贴纸，第 4 个参数只指定配色，用 `scripts/prop_prep.py` 统一尺寸。出处记进 `assets/img/credits.json`。
 
 **规矩**
 

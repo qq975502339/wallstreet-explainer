@@ -1,5 +1,7 @@
 // 逐帧渲染：页面暴露 window.ready（Promise）和 window.seek(t)（画出 t 秒那一帧），Playwright 截图，ffmpeg 编码。
 // 放在片子目录外也行：--dir 指向含 index.html + timeline.json 的目录（默认当前目录）。
+//   node render.mjs --dir film --keyframes --h 720        # 导出审片帧与检查结果
+//   node render.mjs --dir film --video --resume --chunk 45 --retries 2  # 分段续渲，需要 ffprobe
 //   node render.mjs --dir film --stills 0.5,3.2,10       # 看帧（out/still_*.png）
 //   node render.mjs --dir film --video --h 720            # 预览整片（out/visual_720.mp4，无声）
 //   node render.mjs --dir film --video --h 720 --range 0:18   # 只渲一段（out/visual_720_range.mp4）
@@ -13,6 +15,8 @@
 import fs from 'node:fs/promises'; import path from 'node:path'; import http from 'node:http';
 import {spawn, spawnSync} from 'node:child_process'; import {once} from 'node:events';
 import {createRequire} from 'node:module'; import fsSync from 'node:fs'; import {fileURLToPath} from 'node:url';
+import {chunks,fingerprint,countFrames} from './lib/chunks.mjs';
+import {review} from './lib/review.mjs';
 import {stub} from './timeline_stub.mjs';
 
 const arg = k => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : null; };
@@ -197,24 +201,42 @@ if (has('--moves')) {
   process.exit(0);
 }
 const fps = T.fps ?? 30, N = Math.ceil(T.duration * fps);
+if (has('--keyframes')) {
+  const {b,p,errs}=await page();
+  try { await review(p,out,fps,N); } finally { await b.close(); server.close(); }
+  if(errs.length)throw Error([...new Set(errs)].join('\n'));
+  process.exit(0);
+}
 if (worker) {
   const [a, z] = worker.split(':').map(Number); const {b, p, errs} = await page(); const grab = await grabber(p);
   const enc = spawn(FF, ['-v', 'error', '-y', '-f', 'image2pipe', '-vcodec', 'mjpeg', '-framerate', String(fps), '-i', 'pipe:0', ...encArgs(pickEncoder(FF), H >= 1080 ? 14 : 18), '-threads', String(arg('--threads') ?? 4),   // 工作室规矩：ffmpeg 限 4 线程
     '-pix_fmt', 'yuv420p', '-r', String(fps), path.join(out, `seg_${H}_${a}.mp4`)], {stdio: ['pipe', 'ignore', 'inherit']});
+  const finished=once(enc,'exit');
   for (let f = a; f < z; f++) { await p.evaluate(t => window.seek(t), f / fps); const buf = await grab({type: 'jpeg', quality: H >= 1080 ? 96 : 92}); if (!enc.stdin.write(buf)) await once(enc.stdin, 'drain'); }
-  enc.stdin.end(); await once(enc, 'exit'); await b.close(); if (errs.length) { console.error([...new Set(errs)].slice(0, 5)); process.exit(2); } process.exit(0);
+  enc.stdin.end(); const [code]=await finished; await b.close(); if(code!==0)throw Error('ffmpeg 编码失败 '+code); if (errs.length) { console.error([...new Set(errs)].slice(0, 5)); process.exit(2); } process.exit(0);
 }
 if (!has('--video')) { console.log('用 --stills 或 --video'); server.close(); process.exit(1); }
 const RG = arg('--range'), F0 = RG ? Math.round(Number(RG.split(':')[0]) * fps) : 0, F1 = RG ? Math.min(N, Math.round(Number(RG.split(':')[1]) * fps)) : N;
 // 并发路数：每路一个浏览器页 + 一个 ffmpeg。1080p 一路开渲几秒内就多占约 2G（2026-11-05 实测：内存提交 85% → 95%，ffmpeg 限 4 线程也一样），开之前留够余量。16G 内存的机器默认 2 路
-const K = Number(arg('--workers') ?? 2), size = Math.ceil((F1 - F0) / K), starts = []; const t0 = Date.now();
-console.log(`编码器 ${pickEncoder(FF)}｜浏览器显卡 ${GPU_ARGS.length ? '开' : '关（RENDER_GPU=0）'}`);
-await Promise.all(Array.from({length: K}, (_, i) => { const a = F0 + i * size, z = Math.min(F1, a + size); if (a >= z) return null; starts.push(a);
-  return new Promise((res, rej) => { const c = spawn(process.execPath, [fileURLToPath(import.meta.url), '--dir', here, '--page', PAGE, '--out', out, '--worker', `${a}:${z}`, '--port', String(port), '--h', String(H)], {stdio: 'inherit'}); c.on('exit', x => x === 0 ? res() : rej(new Error('worker ' + a))); }); }));
-starts.sort((a, b) => a - b);
+const t0=Date.now(), workers=Number(arg('--workers')??2), resume=has('--resume');
+const encoder=pickEncoder(FF), threads=arg('--threads')??'4';
+const size=resume?Math.round(Number(arg('--chunk')??45)*fps):Math.ceil((F1-F0)/workers);
+if(F1>N||F0>=N)throw Error('开始时间超过片长');
+const signature=resume?await fingerprint(here,out,{H,VW,VH,fps,encoder,threads,PAGE,GPU_ARGS,render:fsSync.readFileSync(fileURLToPath(import.meta.url),'utf8')}):null;
+const probe=f=>countFrames(f,process.env.FFPROBE??LOCAL.ffprobe??'ffprobe');
+console.log('编码器',encoder,'并发',workers,'每段帧数',size);
+const file=a=>path.join(out,'seg_'+H+'_'+a+'.mp4');
+const run=async(a,z)=>{
+  const c=spawn(process.execPath,[fileURLToPath(import.meta.url),'--dir',here,'--page',PAGE,'--out',out,'--worker',a+':'+z,'--port',String(port),'--h',String(H),'--threads',threads],{stdio:'inherit'});
+  const [code]=await once(c,'exit');
+  if(code!==0)throw Error('worker '+a+' 退出 '+code);
+};
+const starts=await chunks({from:F0,to:F1,size,workers,retries:Number(arg('--retries')??(resume?2:0)),run,file,signature,probe,
+  invalidate:arg('--invalidate')?.split(':').map(s=>Number(s)*fps)});
 await fs.writeFile(path.join(out, `list_${H}.txt`), starts.map(s => `file 'seg_${H}_${s}.mp4'`).join('\n'));
 const vout = path.join(out, RG ? `visual_${H}_range.mp4` : `visual_${H}.mp4`);
 await new Promise((res, rej) => { const c = spawn(FF, ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', path.join(out, `list_${H}.txt`), '-c', 'copy', vout], {stdio: 'inherit'}); c.on('exit', x => x === 0 ? res() : rej()); });
+if(resume&&probe(vout)!==F1-F0)throw Error('拼接后的总帧数不符');
 server.close(); console.log('rendered', F1 - F0, 'frames in', ((Date.now() - t0) / 1000).toFixed(1), 's ->', vout);
 // 空画面检查：一段画面几乎是纯色（标签没闭合把一镜套进上一镜一起藏了、图片 404、时刻算错都会这样）。
 // 《谷歌给苹果的两百亿》1080p 结尾 3.5 秒就是这样空着交出去的：改页面后只看了两张静帧。看不了图也能靠这条提醒发现。

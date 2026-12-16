@@ -251,7 +251,7 @@ function loadImg(src){
 }
 // 镜头表里所有图片路径（.jpg/.png/.webp）：先全部载入，缺了直接报错，不出黑屏
 // 只走普通对象和数组；'_' 开头的是模板自己存的东西（比如载入好的图片元素），不走进去
-function scanImgs(v,out=new Set()){if(typeof v==='string'){if(/\.(jpe?g|png|webp|gif|svg)(\?.*)?$/i.test(v))out.add(v);}else if(Array.isArray(v))v.forEach(x=>scanImgs(x,out));else if(v&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype)for(const k in v)if(k[0]!=='_')scanImgs(v[k],out);return out;}
+function scanImgs(v,out=new Set()){if(typeof v==='string'){if(/\.(jpe?g|png|webp|gif|svg)(\?.*)?$/i.test(v))out.add(v);}else if(Array.isArray(v))v.forEach(x=>scanImgs(x,out));else if(v&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype)for(const k in v)if(k[0]!=='_'&&!['url','source','plan'].includes(k))scanImgs(v[k],out);return out;}
 
 // ---------- 场景登记（scenes.js 用） ----------
 const SCENES={};
@@ -298,7 +298,7 @@ async function use(F){
   catch{VOCAB=null;}   // 双击直接打开（file://）读不到源码：这一项不查
   return VOCAB;
  }
- const knownOf=def=>def._known??=new Set([...FREE,...Object.keys(def.help??{}),...Object.keys(def.defaults??{}),...(def.need??[]),
+ const knownOf=def=>def._known??=new Set([...FREE,...(def.vert?[]:['elements','factIds','keyframes','propLook','plan']),...Object.keys(def.help??{}),...Object.keys(def.defaults??{}),...(def.need??[]),
   ...[def.make,def.prep,def.check,def.beats,def.flat,...A(def.code)].filter(f=>typeof f==='function').flatMap(f=>[...String(f).matchAll(/\bp\.([A-Za-z_$][\w$]*)/g)].map(m=>m[1]))]);
  const osa=(a,b)=>{const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];for(let j=1;j<=b.length;j++)d[i][j]=i?Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1),i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1]?d[i-2][j-2]+1:1e9):j;}return d[a.length][b.length];};
  const guess=(k,cands)=>{let best=null,bd=1e9;for(const c of cands){if(c===k||c.length<2)continue;const d=osa(k.toLowerCase(),c.toLowerCase())+(c[0]===k[0]?0:.5);if(d<bd){bd=d;best=c;}}return bd<=(k.length<=4?1:2)?best:null;};
@@ -322,12 +322,16 @@ async function use(F){
     if(!known.has(k)){const g=guess(k,known);
      if(!V.has(k)||g)errs.push(`${tag}：不认识参数 ${k}${g?`，是不是 ${g}？`:''}（${sp.scene} 能写的：${can()}；通用的：until、says、enter、tone、note）`);
      else warns.push(`${tag}：${sp.scene} 不读参数 ${k}，写了也不会画出来（${sp.scene} 能写的：${can()}）`);}
+    else if(k==='plan'){
+     for(const key of Object.keys(sp.plan))if(!['asset','prop','action','fallback'].includes(key))errs.push(tag+'：plan 不支持 '+key);
+    }
     else walk(sp[k],`${tag}.${k}`);}
   });
   return {errs,warns};
  }
  K.film=async list=>{
   if(!Array.isArray(list)||!list.length)throw Error('K.film([...]) 要一张镜头表（数组，每一镜一个对象）');
+  if(window.KIT.X)list=await KIT.X.resolveFacts(list);
   const errs=[];list.forEach((sp,i)=>checkTimes(sp,`第 ${i+1} 镜`,errs));
   const ck=await checkKeys(list);
   if(ck.errs.length)errs.push(...ck.errs);
@@ -359,14 +363,21 @@ async function use(F){
    c.bg=(t,cam,camp,o={})=>enter==='flat'&&c.prev?MV.layFlat(t,{t0:c.t0,d:.7,html:MV.still(c.prev,c.t0-.01),why:sp.says}):L(cam,camp,o.z??.25,o.html??stage(o),{zi:0});   // 底层 z-index:0，写在后面的东西自然盖在上面
    if(def.prep)await def.prep(p,c);
    def.check?.(p,c);
-   const f=wrapEnter(def.make(p,c),c);
+   const base=def.make(p,c);
+   const f=wrapEnter(!def.vert&&KIT.X?KIT.X.decorate(base,p,c):base,c);
    F.shot(t0,t1,f);
    out.push({i,scene:sp.scene,t0,t1,says:sp.says??'',enter,f,p});
    t0=t1;
   }
   lint(out);
   K.shots=out;
-  window.KIT_REPORT={shots:out.map(s=>({i:s.i,scene:s.scene,t0:+s.t0.toFixed(2),t1:+s.t1.toFixed(2),says:s.says,enter:s.enter})),warns:K.warns};
+  const reportShot=s=>{
+   const row={i:s.i,scene:s.scene,t0:+s.t0.toFixed(2),t1:+s.t1.toFixed(2),says:s.says,enter:s.enter};
+   if(s.p._review)Object.assign(row,{keyframes:s.p._review,host:s.p.host,plan:s.p.plan??{},
+     facts:A(s.p.factIds),assets:[...scanImgs(s.p)]});
+   return row;
+  };
+  window.KIT_REPORT={shots:out.map(reportShot),warns:K.warns};
   return out;
  };
  // 整片的提醒（不是禁令：每一条答得上"为什么这里就该这样"就留着）

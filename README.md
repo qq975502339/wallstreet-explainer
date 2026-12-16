@@ -25,6 +25,8 @@
 
 </div>
 
+[横屏财经组件与审片指南](kit/FINANCE.md) · [15 镜咖啡店示例](kit/demo3/film.js) · 用 `node scripts/new_film.mjs coffee --demo3` 创建独立示例。
+
 ---
 
 ## 样片

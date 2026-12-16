@@ -47,7 +47,7 @@ K.scene('number',{
    let h=bignum({x:nx,y:ny,value:pv,n,size,rolling:!!p.roll,color:p.color,anchor:'c'},{o:ap.o,dy:ap.dy,br:lerp(1,.55,fk)+hit*.22,blur:fk*4,sc:1+hit*.012});
    const hb=bw?brow({x:nx,y:ny-size*.42-86,zh:bw.zh,en:bw.en},{o:ap.o*lerp(1,.55,fk),dy:ap.dy}):'';
    if(hasSub){const q=appear(t,subAt+.2,.3,20);if(q.o>0)h+=glass(nx+Math.min(560,textW(numText(pv),`${size}px ${FAM.num}`)/2)+70,ny-40,p.sub.label??'',p.sub.value,{o:q.o,dy:q.dy});}
-   return c.bg(t,cc,cp,{tone:p.tone,glow:p.glow})+(hb?L(cc,cp,.9,hb):'')+L(cc,cp,1,h);
+   return c.bg(t,cc,cp,{tone:p.tone,glow:p.glow})+(hb?L(cc,cp,.9,hb):'')+L(cc,cp,1,h)+(p.foot?K.X.label(960,853,1550,44,p.foot,26,'z-index:35'): '');
   };
  }
 });
@@ -78,14 +78,25 @@ function boardMake(p,c){
   nodes.forEach(n=>{const [cc,rr]=n.pos??[0,0];n.x??=960+(cc-cm)*gx;n.y??=CY+(rr-rm)*gy;});}
  else if(lay==='line'){const g=p.gap??540;nodes.forEach((n,i)=>{n.x??=960+(i-(Math.min(nodes.length,3)-1)/2)*g;n.y??=p.cy??540;});}
  const box=n=>{const [w,h]=sz(n);if(n.type==='area')return [n.x-(n.r??120),n.y-(n.r??120),n.x+(n.r??120),n.y+(n.r??120)];if(n.type==='pin')return [n.x-24,n.y-40,n.x+40+K.vw(n.label)*(n.size??38),n.y+40];if(n.type==='disc')return [n.x-n.r,n.y-n.r,n.x+n.r,n.y+n.r+(n.tag?n.r*.36+50:0)];
+  if(n.type==='event'&&(n.side==='down'||p.alternate&&n.i%2))return [n.x-n.w/2,n.y-130,n.x+n.w/2,n.y+n.h+165];
   if(n.type==='event')return [n.x-n.w/2,n.y-n.h-190,n.x+n.w/2,n.y+120];
   if(n.type==='img')return [n.x-n.w/2,n.y-n.h/2-(n.label?80:0),n.x+n.w/2,n.y+n.h/2];
   return [n.x-w/2,n.y-h/2,n.x+w/2,n.y+h/2];};
  // ---- 连线 ----
  const links=(p.links??[]).map((l,i)=>({...l,id:l.id??`${l.from}>${l.to}`,i}));
  for(const l of links){if(!byId[l.from]||!byId[l.to])throw Error(`${c.tag}：连线 ${l.id} 的两头要是 nodes 里的 id（${Object.keys(byId).join(' ')}）`);}
+ const cargo=links.map(l=>K.X?.linkProp(l,c));
+ const moves=nodes.map(n=>arr(n.move).map(m=>{
+  if(m.at==null||![m.x,m.y].every(Number.isFinite)||!((m.d??.65)>0))throw Error(c.tag+'：move 需要 at、x、y 和正时长');
+  return {...m,t:c.at(m.at)};
+ }).sort((a,b)=>a.t-b.t));
  const lById=Object.fromEntries(links.map(l=>[l.id,l]));
- const ends=l=>{const a=byId[l.from],b=byId[l.to],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d;
+ const position=(n,t)=>{
+   let {x,y}=n;
+   for(const m of moves[n.i]){const k=IO((t-m.t)/(m.d??.65));x=lerp(x,m.x,k);y=lerp(y,m.y,k);}
+   return moves[n.i].length?{...n,x,y}:n;
+ };
+ const ends=(l,t)=>{const a=position(byId[l.from],t),b=position(byId[l.to],t),dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d;
   const cut=n=>n.type==='disc'?n.r+16:n.type==='card'||n.type==='img'||n.type==='event'?Math.min(Math.abs((n.w/2+14)/(ux||1e-6)),Math.abs((n.h/2+14)/(uy||1e-6))):60;
   return {a:[a.x+ux*cut(a),a.y+uy*cut(a)],b:[b.x-ux*cut(b),b.y-uy*cut(b)]};};
  // ---- 步骤：节点自己写 at = 念到它的时候（atDo：'focus' 镜头找它 / 'light' 只是亮起、镜头不动 / 'show' 只是出现）----
@@ -104,7 +115,7 @@ function boardMake(p,c){
  const loops=[],pops=[];
  // 镜头：每一步算一个落点
  const visAt=(t,id)=>pre==='gray'||born[id]<=t+1e-6;
- const keyBox=(ids,t)=>{const bs=[];for(const id of ids){if(byId[id])bs.push(box(byId[id]));else if(lById[id]){const l=lById[id];bs.push(box(byId[l.from]),box(byId[l.to]));}}return bs.length?unionBox(bs):null;};
+ const keyBox=(ids,t)=>{const bs=[];for(const id of ids){if(byId[id])bs.push(box(position(byId[id],t)));else if(lById[id]){const l=lById[id];bs.push(box(byId[l.from]),box(byId[l.to]));}}return bs.length?unionBox(bs):null;};
  const allVis=t=>nodes.filter(n=>visAt(t,n.id)).map(n=>n.id);
  const fitO={pad:p.pad??70,max:p.maxZoom??1.7,min:.38};
  const first=steps.find(s=>s.t<=t0+.15&&s.focus!=null);
@@ -138,7 +149,7 @@ function boardMake(p,c){
    for(const n of nodes)if(visAt(t,n.id)||focusSet?.has(n.id))dim[n.id].set(t,!focusSet||focusSet.has(n.id)?0:1,.3);}
   else if(s.show!=null){for(const id of arr(s.show))if(byId[id]&&focusSet&&!focusSet.has(id))dim[id].set(t,0,.3);tgt=keyBox(allVis(t),t);}
   if(s.cam)curCam={...curCam,...s.cam},keys.push({t,cam:curCam,d:s.d});
-  else if(tgt&&!(s._auto&&s.t<=t0+.15)){const nc=fit(tgt,{...fitO,...(s.fit??{})});if(!sameCam(nc,curCam)){keys.push({t,cam:nc,d:s.d});curCam=nc;}}
+  else if(tgt&&!(s._auto&&p.view)&&!(s._auto&&s.t<=t0+.15)){const nc=fit(tgt,{...fitO,...(s.fit??{})});if(!sameCam(nc,curCam)){keys.push({t,cam:nc,d:s.d});curCam=nc;}}
  }
  links.forEach(l=>{if(lk[l.id]==null)lk[l.id]=Math.max(born[l.from],born[l.to]);});
  const cam=camSeq(keys,p.drift??.022);
@@ -147,24 +158,34 @@ function boardMake(p,c){
  return t=>{
   const cc=cam(t),cp=cam(t-1/30);
   // 连线
-  const es=links.map(l=>{const st=lk[l.id],k=st<=T0+.01?1:E((t-st)/.5),fl=lfl[l.id].at(t),w=(l.w??(p.lineW??7))*(1+fl*.35),pe=ends(l);
+  const es=links.map(l=>{const st=lk[l.id],k=l.vehicle?C((t-(c.at(l.vehicle.at)??st))/(l.vehicle.d??1.2)):st<=T0+.01?1:E((t-st)/.5),fl=lfl[l.id].at(t),w=(l.w??(p.lineW??7))*(1+fl*.35),pe=ends(l,t);
    let pulse=null;for(const lp of loops){const j=lp.ids.indexOf(l.id);if(j<0)continue;const u=(t-lp.t)/lp.d*lp.ids.length-j;if(u>0&&u<1)pulse=u;}
    const dimL=Math.max(dim[l.from].at(t),dim[l.to].at(t))*(1-fl);
    return {...pe,curve:l.curve??p.curve??0,color:l.color??p.lineColor??'gold',style:l.style??p.lineStyle??'dots',w,k,flow:(t-T0)*(26+fl*40),arrow:l.arrow??p.arrows??true,o:Math.min(vis[l.from].at(t),vis[l.to].at(t))*lerp(1,.35,dimL),pulse,text:l.text};});
   let h='';
   if(axis!==false&&lay==='line'){const xs=nodes.map(n=>n.x),y=nodes[0].y;h+=`<div style="position:absolute;left:${f1(Math.min(...xs)-700)}px;top:${f1(y-2)}px;width:${f1(Math.max(...xs)-Math.min(...xs)+1400)}px;height:4px;background:linear-gradient(90deg,transparent,rgba(236,208,138,.75) 12%,rgba(236,208,138,.75) 88%,transparent);box-shadow:0 0 14px rgba(236,208,138,.5)"></div>`;}
-  if(p.under){const u=p.under;h+=`<img src="${u.img}" style="position:absolute;left:${f1(u.x??0)}px;top:${f1(u.y??0)}px;width:${f1(u.w??1920)}px;height:${f1(u.h??1080)}px;object-fit:cover;filter:brightness(${u.br??.6}) saturate(${u.sat??.8});opacity:${u.o??1}">`;}
+  if(p.under?.draw)h+=p.under.draw(t);
+  else if(p.under){const u=p.under;h+=`<img src="${u.img}" style="position:absolute;left:${f1(u.x??0)}px;top:${f1(u.y??0)}px;width:${f1(u.w??1920)}px;height:${f1(u.h??1080)}px;object-fit:cover;filter:brightness(${u.br??.6}) saturate(${u.sat??.8});opacity:${u.o??1}">`;}
   h+=edges(es);
+  cargo.forEach((render,j)=>{if(render)h+=render(t,es[j],lk[links[j].id]);});
   const blurOf=n=>{if(p.dof===false||cc.s<1.15)return 0;const d=Math.hypot(n.x-cc.x,n.y-cc.y)*cc.s;return Math.min(1.8,Math.max(0,d-820)/260);};
   const order=[...nodes].sort((a,b)=>(nest[a.id]?1:0)-(nest[b.id]?1:0)||(a.type==='area'?-1:0)-(b.type==='area'?-1:0));
   for(const n of order){
    const o=vis[n.id].at(t);if(o<=.003)continue;
    const dm=dim[n.id].at(t),g=gray[n.id].at(t),ap=born[n.id]>T0?appear(t,born[n.id],.25,14):{dy:0};
-   let x=n.x,y=n.y,sc=1;
+   let {x,y}=position(n,t),sc=1;
    if(nest[n.id]){const ns=nest[n.id],ob=byId[ns.out],k=IO((t-ns.t)/ns.d);x=lerp(n.x,ob.x,k);y=lerp(n.y,ob.y+ob.r*.38,k);sc=lerp(1,(ob.r*.46)/n.r,k);}
    for(const id in nest)if(nest[id].out===n.id)sc*=lerp(1,1.06,IO((t-nest[id].t)/nest[id].d));
    const st={o,dy:ap.dy,br:lerp(1,.42,dm),sat:lerp(1,.5,dm),blur:blurOf(n)+dm*.5,sc};
    const draw=(gr,oo)=>{const s2={...st,o:oo},q={...n,x,y,gray:gr};
+    if(n.icon||n.logo||(n.type==='prop'&&n.img)){
+     const w=n.iw??(n.type==='disc'?n.r*1.55:136),yy=n.type==='event'?y-w/2-98:y;
+     const title=n.title??n.name??n.label;
+     return '<div class="k-full" style="opacity:'+oo+';filter:brightness('+st.br+') grayscale('+(gr?1:0)+')">'+
+      K.X.img(n.logo??n.icon??n.img,x,yy+ap.dy,w*sc,w*sc,'',n.logo?'logo':'sticker')+
+      (title?K.X.label(x,yy+w*sc/2+31,Math.max(280,w),60,title,n.size??34):'')+
+      (n.type==='event'?K.X.label(x,y+70,380,102,n.year,70,'font-family:var(--k-num)'):'')+'</div>';
+    }
     if(n.type==='disc'){let hh=disc(q,s2);const tg=tags[n.id];if(tg.length&&!gr){for(let j=0;j<tg.length;j++){const [tt,tv]=tg[j],nx=tg[j+1]?.[0]??1e9,a=tt<=T0+.01?1:C((t-tt)/.25),b=1-C((t-nx)/.25);if(a*b>0)hh+=tag({x,y:y+n.r*sc+16,label:tv.label,value:tv.value,size:Math.max(30,Math.min(52,n.r*.36))*Math.min(1,sc*1.15)},{...s2,o:oo*a*b,dy:ap.dy});}}return hh;}
     if(n.type==='card')return card(q,s2);
     if(n.type==='num'){const r=rolls[n.id],pv=num(n.value),val=r?lerp(num(r.from).n,pv.n,E((t-r.t)/Math.max(.2,r.t1-r.t))):pv.n;return bignum({x,y,value:pv,n:val,size:n.size,rolling:!!r,color:n.color},s2)+(n.brow?brow({x,y:y-n.size*.5-96,zh:n.brow,en:n.en},{o:oo,dy:ap.dy}):'');}
@@ -174,6 +195,7 @@ function boardMake(p,c){
     if(n.type==='area'){const ac=K.col(n.color??'gold'),r=n.r??120;return `<div style="position:absolute;left:${f1(x-r)}px;top:${f1(y-r)}px;width:${f1(2*r)}px;height:${f1(2*r)}px;border-radius:50%;background:radial-gradient(circle,${alpha(ac,.55)} 0%,${alpha(ac,.22)} 45%,${alpha(ac,0)} 70%);mix-blend-mode:screen;${K.fx(s2,'translate(0,0)')}"></div>`+(n.label?label({x,y:y+r*.15,text:n.label,en:n.en,size:n.size??40},s2):'');}
     if(n.type==='pin'){const pc=K.col(n.color??'gold');return `<div style="position:absolute;left:${f1(x-13)}px;top:${f1(y-13)}px;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle,#fff 0 30%,${pc} 45%,${alpha(pc,0)} 72%);box-shadow:0 0 22px ${pc};${K.fx(s2,'translate(0,0)')}"></div>`+(n.label?`<div class="k-label" style="left:${f1(x+30)}px;top:${f1(y)}px;font-size:${n.size??38}px;${K.fx(s2,'translate(0,-50%)')}">${n.label}${n.en?`<i style="text-align:left">${n.en}</i>`:''}</div>`:'');}
     if(n.type==='person')return person({src:n.src,x,top:y,h:n.h},s2);
+    if(n.type==='event'&&(n.side==='down'||p.alternate&&n.i%2))return card({...q,y:y+n.h/2+56,color:n.color??'steel'},s2)+K.X.label(x,y-72,n.w,90,n.year,74,'font-family:var(--k-num);opacity:'+oo);
     if(n.type==='event'){const yr=`<div class="k-year" style="left:${f1(x)}px;top:${f1(y+26)}px;font-size:${n.ysize??104}px;${K.fx(s2,'translate(-50%,0)')}">${n.year??''}</div>`;
      const dot=`<div style="position:absolute;left:${f1(x-11)}px;top:${f1(y-11)}px;width:22px;height:22px;border-radius:50%;background:#f3e3b0;box-shadow:0 0 18px #f3d37a;opacity:${f3(oo)}"></div>`;
      return dot+yr+(n.title?card({...q,y:y-n.h/2-56,color:n.color??p.color??'steel'},s2):'');}
@@ -185,14 +207,15 @@ function boardMake(p,c){
   const bw=browOf(p.brow,p.en);if(bw){const q=appear(t,T0+.1,.3,0);h+=brow({x:p.browX??960,y:p.browY??(Math.min(...nodes.map(n=>box(n)[1]))-112),zh:bw.zh,en:bw.en},{o:q.o});}
   let top='';
   for(const q of pops){if(t<q.t)continue;let fr=[860,440,200,112];
-   const src=q.from?(byId[q.from]?[byId[q.from].x,byId[q.from].y]:lById[q.from]?K.qpt(ends(lById[q.from]),.5):null):null;
+   const origin=byId[q.from]&&position(byId[q.from],t);
+   const src=q.from?(origin?[origin.x,origin.y]:lById[q.from]?K.qpt(ends(lById[q.from],t),.5):null):null;
    if(Array.isArray(q.from)&&q.from.length===4)fr=q.from;else if(src)fr=[(src[0]-cc.x)*cc.s+960-90,(src[1]-cc.y)*cc.s+540-50,180,100];
    top+=MV.popWindow(t,{t0:q.t,t1:q.back,from:fr,to:q.to??[400,120,1120,630],html:`<img src="${q.clip?FB.fr(q.clip,Math.floor((t-q.t)*30)+1):q.img}" style="width:100%;height:100%;object-fit:cover">`,dim:.42,why:p.says});}
   return c.bg(t,cc,cp,{tone:p.tone,glow:p.glow,rings:p.rings})+L(cc,cp,1,h,{mbMax:p.mbMax})+top;
  };
 }
 const boardDoc={need:['nodes'],minDur:1.5,code:[boardMake],beats:p=>arr(p.steps).length+(p.nodes??p.items??[]).filter(n=>n.at!=null).length,
- help:{nodes:"[{id:'nvda', name:'英伟达', color:'nvidia', photo:'assets/img/jensen.jpg', tag:{label:'市值', value:'$5.2万亿'}, at:'@b06:英伟达'}, ...]：圆盘有 photo 就是照片圆盘（照片铺满、名字压在盘上），没有就是品牌色实心盘 + 名字",
+ help:{alternate:'时间轴上下交错',under:'底图',atDo:'focus / light / show',nodes:"[{id:'nvda', name:'英伟达', color:'nvidia', photo:'assets/img/jensen.jpg', tag:{label:'市值', value:'$5.2万亿'}, at:'@b06:英伟达'}, ...]：圆盘有 photo 就是照片圆盘（照片铺满、名字压在盘上），没有就是品牌色实心盘 + 名字",
   links:"[{from:'nvda', to:'oai', text:'投资', color:'green'}]",steps:"[{at:'@b07:转了一圈', loop:['nvda>oai','oai>orcl','orcl>nvda']}, {at:'@b08', focus:'nvda'}]",
   layout:"'row' 一排 / 'ring' 一圈 / 'hub' 中心加一圈 / 'grid'（节点写 pos:[列,行]）/ 'free'（节点写 x,y）/ 'line' 时间线",
   pre:"'gray'（discs、flow、network、timeline 默认：先灰着占位，念到才上色）/ 'hide'（board、map 默认：念到才出现）"}};
@@ -746,12 +769,24 @@ K.scene('equation',{
  use:'"一年七千二百五十亿，摊到每天就是二十亿"这种换算；"三家加起来"',
  avoid:'超过 5 项（拆成两步算）；结果不是这句话的落点',
  need:['terms'],
- help:{terms:"[{value:'$7250亿', label:'一年', at:'@b02:一年'}, {op:'÷'}, {value:'365', label:'天'}, {op:'='}, {value:'$20亿', label:'每天', at:'@b02:二十亿'}]：最后一个数是结果（金色）；op 可以是 + − × ÷ = ≈；运算符跟着它后面那一项一起出来",brow:'上面一行眉题'},
+ help:{verify:'校验纯数字等式',foot:'下方注释',focus:'按项聚焦',terms:"[{value:'$7250亿', label:'一年', at:'@b02:一年'}, {op:'÷'}, {value:'365', label:'天'}, {op:'='}, {value:'$20亿', label:'每天', at:'@b02:二十亿'}]：最后一个数是结果（金色）；op 可以是 + − × ÷ = ≈；运算符跟着它后面那一项一起出来",brow:'上面一行眉题'},
  defaults:{tone:'navy'},minDur:1.6,flat:true,
  beats:p=>arr(p.terms).filter(x=>x.at).length,
  make(p,c){
   const T=arr(p.terms),lastV=T.map((x,i)=>x.op?-1:i).filter(i=>i>=0).pop();
-  let size=p.size??200;const w=x=>x.op?size*.62:textW(numText(num(x.value)),`${size*(x===T[lastV]?1.15:1)}px ${FAM.num}`)+size*.12;
+  const pick=p.focus?K.X.focus(p,c,T):()=> 'all';
+  if(p.verify){
+   const eq=T.findIndex(v=>v.op==='=');
+   if(eq<1||eq!==T.length-2||T.some(v=>!v.op&&!Number.isFinite(v.value)))throw Error('verify 需要纯数字等式，单位写在 label');
+   if(T.some((v,i)=>i%2?!v.op:v.op||v.replace&&(!Number.isFinite(v.replace.value)||v.replace.at==null)))throw Error('verify 需要交替的数字、运算符和有效的替换项');
+   const evalAt=t=>K.X.calculate(T.slice(0,eq).map(q=>q.op??(q.replace&&t>=c.at(q.replace.at)?q.replace.value:q.value)).join(''),new Map());
+   for(const t of [c.t0,...T.filter(v=>v.replace).map(v=>c.at(v.replace.at))]){
+    const r=T.at(-1),expected=r.replace&&t>=c.at(r.replace.at)?r.replace.value:r.value;
+    if(!Number.isFinite(expected)||Math.abs(evalAt(t)-expected)>1e-8)throw Error('equation 计算结果不一致');
+   }
+  }
+  let size=p.size??200;
+  const w=x=>x.op?size*.62:Math.max(...[x.value,x.replace?.value].filter(v=>v!=null).map(v=>textW(numText(num(v)),`${size*(x===T[lastV]?1.15:1)}px ${FAM.num}`)))+size*.12;
   let tot=T.reduce((a,x)=>a+w(x),0);if(tot>1600){size=Math.floor(size*1600/tot);tot=T.reduce((a,x)=>a+w(x),0);}
   let x=960-tot/2;const P=T.map(it=>{const ww=w(it),o={...it,cx:x+ww/2,w:ww};x+=ww;return o;});
   // 每一项什么时候出来：自己写了 at 就用；运算符跟着下一项；都没写就一开场在
@@ -760,7 +795,7 @@ K.scene('equation',{
   const R=P[lastV],Y=480,bw=browOf(p.brow,p.en),by=Y-size*.5-104;
   if(P.every(q=>q.t>c.t0+.3))c.warn('第一帧只有眉题：第一项不写 at（一开场就在），后面的项念到再出来');
   // 机位：先框住已经出来的几项，每出来一项镜头往外让一点去找它（东西在原地出现，镜头去找）
-  const boxOf=q=>[q.cx-q.w/2,Y-size*.62,q.cx+q.w/2,Y+size*.62+(q.label?56:0)];
+  const boxOf=q=>[q.cx-q.w/2,Y-size*.62,q.cx+q.w/2,Y+size*.62+(q.label?56:0)+(q.icon?108:0)];
   const camFor=tt=>{const b=unionBox(P.filter(q=>q.t<=tt+1e-3).map(boxOf));if(bw)b[1]=Math.min(b[1],by-10);return fit(b,{max:1.3,pad:120});};
   const c0=camFor(c.t0),keys=[{t:c.t0,cam:{...c0,s:c0.s*.95}},{t:c.t0,cam:c0,d:.8}];
   for(const tt of [...new Set(P.map(q=>q.t))].filter(tt=>tt>c.t0+.05).sort((a,b)=>a-b))keys.push({t:tt-.12,cam:camFor(tt),d:.7});
@@ -769,7 +804,12 @@ K.scene('equation',{
    const cc=cam(t),cp=cam(t-1/30);let h='';
    for(const q of P){if(t<q.t-.001)continue;const a=q.t<=c.t0+.01?{o:1,dy:0}:appear(t,q.t,.25,14);
     if(q.op)h+=`<div style="position:absolute;left:${f1(q.cx)}px;top:${Y}px;transform:translate(-50%,-50%) translateY(${f1(a.dy)}px);font:${f1(size*.7)}px ${FAM.en};font-weight:300;color:#d9dde4;opacity:${f3(a.o)}">${OPS[q.op]??q.op}</div>`;
-    else{const isR=q===R;h+=bignum({x:q.cx,y:Y,value:q.value,size:isR?size*1.15:size,color:isR?'gold':'white'},{o:a.o,dy:a.dy});
+    else{const isR=q===R,idx=P.indexOf(q),hot=pick(t);
+     if(hot!=='all'&&hot!==(q.id??idx))a.o*=.38;
+     if(q.icon)h+=K.X.img(q.icon,q.cx,Y+size*.62+108,94,94,'opacity:'+a.o);
+     const changed=q.replace&&t>=c.at(q.replace.at);
+     if(!changed&&q.strike!=null&&t>=c.at(q.strike))h+=K.X.svg(K.X.line('M'+(q.cx-q.w/2)+' '+(Y+24)+'l'+q.w+' -48',E((t-c.at(q.strike))/.35),'#ef6658',10));
+     h+=bignum({x:q.cx,y:Y,value:changed?q.replace.value:q.value,size:isR?size*1.15:size,color:isR?'gold':'white'},{o:a.o,dy:a.dy});
      if(q.label)h+=label({x:q.cx,y:Y+size*.62+20,text:q.label,size:Math.max(30,size*.22)},{o:a.o});
      if(isR&&t>=q.t+.15){const k=E((t-q.t-.15)/.45);h+=`<div style="position:absolute;left:${f1(q.cx-q.w*.42)}px;top:${f1(Y+size*.5)}px;width:${f1(q.w*.84*k)}px;height:5px;border-radius:3px;background:linear-gradient(90deg,#f7e3a0,#e2bf5e);box-shadow:0 0 14px #e8c96a"></div>`;}}}
    const hb=bw?brow({x:P[0].cx-P[0].w/2+size*.05,y:by,zh:bw.zh,en:bw.en,anchor:'l'},{o:appear(t,c.t0,.3,0).o}):'';
@@ -954,24 +994,36 @@ K.scene('compare',{
  use:'"英伟达 vs AMD"、"十年前 vs 现在"，比两到四项',
  avoid:'超过 4 行（挑最要紧的）；只比一项（用 versus 或 bars）',
  need:['left','right','rows'],
- help:{left:"{title:'英伟达', color:'nvidia'}",right:"{title:'AMD', color:'red'}",rows:"[{label:'市值', left:'$5.2万亿', right:'$3000亿', win:'left', at:'@b05:市值'}, ...]：win 写 'left'/'right'（不写就不分输赢）",brow:'表头上面一行眉题（可省）',size:'数字字号（默认 110）'},
+ help:{focus:'[{at,id:left 或 right}]',left:"{title:'英伟达', color:'nvidia'}",right:"{title:'AMD', color:'red'}",rows:"[{label:'市值', left:'$5.2万亿', right:'$3000亿', win:'left', at:'@b05:市值'}, ...]：win 写 'left'/'right'（不写就不分输赢）",brow:'表头上面一行眉题（可省）',size:'数字字号（默认 110）'},
  defaults:{tone:'navy'},minDur:2,
  beats:p=>arr(p.rows).filter(r=>r.at).length,
  check(p,c){if(arr(p.rows).length>4)c.warn(`比了 ${arr(p.rows).length} 行：挑最要紧的 4 行以内`);},
  make(p,c){
   const bw=browOf(p.brow,p.en),HY=bw?250:200,rh=150,Y0=HY+130,XL=600,XR=1320,NS=p.size??110;
   const R=arr(p.rows).map((r,i)=>({...r,i,y:Y0+i*rh+60,t:c.at(r.at)??c.t0+.3+i*.15})),n=R.length;
-  const f0=fit([300,HY-(bw?180:80),1620,Y0+(n-1)*rh+130],{max:1.1});
+  const f0=fit([300,HY-(bw?180:80),1620,Y0+(n-1)*rh+130+(p.left.icons||p.right.icons?125:0)],{max:1.1});
   const cam=camSeq([{t:c.t0,cam:{...f0,s:f0.s*.95}},{t:c.t0,cam:f0,d:.9}],.022);
-  const head=(o,x)=>card({x,y:HY,w:560,h:128,color:o.color??'steel',title:o.title,en:o.en,size:54},{});
+  const pick=p.focus?K.X.focus(p,c,[{id:'left'},{id:'right'}]):()=> 'all';
+  const head=(o,x)=>card({x,y:HY,w:560,h:128,color:o.color??'steel',title:o.title,en:o.en,size:54},{})+((o.logo||o.pic)?K.X.img(o.logo??o.pic,x-216,HY,88,88,'',o.logo?'logo':'sticker'):'');
   return t=>{
-   const cc=cam(t),cp=cam(t-1/30);let h=head(p.left,XL)+head(p.right,XR)+`<div style="position:absolute;left:960px;top:${HY}px;transform:translate(-50%,-50%);font:88px ${FAM.num};color:#e8d39a;text-shadow:0 4px 14px rgba(0,0,0,.6)">VS</div>`;
+   const cc=cam(t),cp=cam(t-1/30);const current=pick(t);
+   const sideHead=(side,x)=>{const row=p[side].icons;
+    let extra='';
+    if(row&&t>=(c.at(row.at)??c.t0)){
+      if(!Number.isInteger(row.n)||row.n<1||row.n>30)throw Error('icons.n 应为 1–30');
+      const w=Math.min(60,526/row.n);
+      for(let j=0;j<row.n;j++)extra+=K.X.img(row.img,x+(j-(row.n-1)/2)*w,Y0+n*rh+48,w);
+    }
+    const html=head(p[side],x)+extra;
+    return current==='all'||current===side?html:'<div class="k-full" style="opacity:.38">'+html+'</div>';
+   };
+   let h=sideHead('left',XL)+sideHead('right',XR)+`<div style="position:absolute;left:960px;top:${HY}px;transform:translate(-50%,-50%);font:88px ${FAM.num};color:#e8d39a;text-shadow:0 4px 14px rgba(0,0,0,.6)">VS</div>`;
    if(bw)h+=brow({x:960,y:HY-170,zh:bw.zh,en:bw.en},{o:appear(t,c.t0,.3,0).o});
    for(const r of R){const a=appear(t,r.t,.25,12);if(a.o<=0)continue;const y=r.y,wk=r.win?E((t-r.t-.25)/.3):0;
     h+=`<div style="position:absolute;left:300px;top:${f1(y-rh/2+8)}px;width:1320px;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.18),transparent);opacity:${f3(a.o)}"></div>`;
     h+=label({x:960,y:y+8,text:r.label,size:40},{o:a.o,dy:a.dy});
-    for(const side of ['left','right']){const win=r.win===side,lose=r.win&&!win,v=num(r[side]),x=side==='left'?XL:XR;
-     h+=bignum({x,y:y+8,value:v,size:win?lerp(NS,NS*1.14,wk):NS,color:win?'gold':'white'},{o:a.o,dy:a.dy,br:lose?lerp(1,.5,wk):1});
+    for(const side of ['left','right']){const win=r.win===side,lose=current!=='all'?current!==side:r.win&&!win,v=num(r[side]),x=side==='left'?XL:XR;
+     h+=bignum({x,y:y+8,value:v,size:win?lerp(NS,NS*1.14,wk):NS,color:win?'gold':'white'},{o:a.o,dy:a.dy,br:lose?(current!=='all'?.45:lerp(1,.5,wk)):1});
      if(win)h+=mark({x:x+textW(numText(v),`${NS*1.14}px ${FAM.num}`)/2+52,y:y+4,kind:'ok',s:46},{o:wk,sc:lerp(.85,1,wk)});}}
    return c.bg(t,cc,cp,{tone:p.tone,glow:p.glow})+L(cc,cp,1,h);
   };
