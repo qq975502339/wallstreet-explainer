@@ -204,14 +204,23 @@ def main():
     parser.add_argument('out', type=Path)
     parser.add_argument('name')
     parser.add_argument('subject')
-    parser.add_argument('palette', nargs='?', default=PALETTE)
+    parser.add_argument('palette', nargs='?')
+    parser.add_argument('--visual', type=Path, help='使用片目录的 visual.json 中的配色和贯穿元素')
     parser.add_argument('--provider', choices=['qwen', 'codex'], default=os.environ.get('GEN_PROP_PROVIDER', 'qwen'))
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--keep-raw', action='store_true', help='保留千问直出的白底原图 <名字>.raw.png')
     args = parser.parse_args()
     if not re.fullmatch(r'[\w -]+', args.name) or not args.name.strip():
         parser.error('名字只用中英文、数字、空格、下划线或短横线')
-    request = prompt(args.subject, args.palette or PALETTE, args.provider)
+    palette = args.palette
+    if args.visual:
+        visual = json.loads(args.visual.read_text(encoding='utf8'))
+        if visual.get('道具画风') != 'sticker25d':
+            parser.error('道具画风只支持 sticker25d')
+        palette = palette or visual.get('配色画风')
+    request = prompt(args.subject, palette or PALETTE, args.provider)
+    if args.visual:
+        request += ' Visual continuity reference only, depict just the requested object: ' + visual['贯穿元素']
     if args.dry_run:
         print(f'[provider={args.provider}]\n{request}')
         return

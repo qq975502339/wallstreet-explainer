@@ -273,6 +273,93 @@ function wrapEnter(f,c){
  throw Error(`enter 只能是：${ENTERS.join(' / ')}，现在是 ${e}`);
 }
 
+// 先排全片。每次上屏都有固定的起点，随机 seek 与连续播放使用相同的时间映射。
+function intervals(list,T,duration){
+ const kept=new Map();
+ let cursor=0;
+ return list.map((shot,i)=>{
+  const tag=`第 ${i+1} 镜`,t0=cursor;
+  if(shot.until==null&&i!==list.length-1)throw Error(`${tag}：要写 until（下一句开口）`);
+  const t1=shot.until==null?duration:T(shot.until);
+  if(!Number.isFinite(t1)||t1<=t0+.3)throw Error(`${tag}：until ${shot.until} 早于开始时刻或镜头短于 0.3 秒`);
+  cursor=t1;
+  let track,sp=shot;
+  if(shot.plan!=null){
+   if(typeof shot.plan!=='object'||Array.isArray(shot.plan))throw Error(tag+'：plan 需要对象');
+   for(const key of Object.keys(shot.plan))if(!['asset','prop','action','fallback','mainProp'].includes(key))throw Error(tag+'：plan 不支持 '+key);
+   if(shot.plan.mainProp!=null&&typeof shot.plan.mainProp!=='boolean')throw Error(tag+'：plan.mainProp 只能是布尔值');
+  }
+  if(shot.resume!=null){
+   track=kept.get(shot.resume);
+   if(!track)throw Error(`${tag}：前面没有带 keep:'${shot.resume}' 的场景`);
+   if(shot.scene!=null&&shot.scene!==track.source.scene)throw Error(`${tag}：resume 要接回同一个场景 ${track.source.scene}`);
+   // 入场和审片帧属于本次上屏。复制原配置，避免复用镜头的 host、plan 等倒灌。
+   const {keep,enter,until,keyframes,...source}=track.source;
+   sp={...source,...shot};
+  }else{
+   track={source:shot,start:t0,end:t0,parts:[]};
+   if(shot.keep!=null){
+    if(typeof shot.keep!=='string'||!shot.keep.trim())throw Error(`${tag}：keep 要写非空字符串 id`);
+    if(kept.has(shot.keep))throw Error(`${tag}：keep 的 id「${shot.keep}」已经被占用了`);
+    kept.set(shot.keep,track);
+   }
+  }
+  const start=track.end;
+  track.parts.push({t0,t1,start});
+  track.end=start+(t1-t0);
+  return {sp,t0,t1,start,track};
+ });
+}
+
+// 口播锚点、数字时间都指向全片。切走期间的事件合并到下一次上屏起点。
+function localTimer(track,T){
+ if(track.parts.length===1)return T;
+ return value=>{
+  const time=T(value);
+  let prev;
+  for(const part of track.parts){
+   if(time<part.t0)return prev?part.start:time;
+   if(time<=part.t1)return part.start+(time-part.t0);
+   prev=part;
+  }
+  return track.end+(time-prev.t1);
+ };
+}
+
+const evidence=new Set(['article','quote','headlines','device']);
+const footage=new Set(['footage','montage','frames','desk']);
+const analysis=new Set(['chart','line','calculator','equation','share','compare','pictogram','tree','network','flow','map','timeline','stats','bars']);
+function pickEnter(out,p,def,duration,opts){
+ const prev=out.at(-1);
+ if(p.enter!=null)return {enter:p.enter};
+ if(!prev||def.vert||opts.autoEnter===false)return {enter:'cut'};
+ const a=prev.scene,b=p.scene;
+ const auto=(enter,reason)=>({enter,enterAuto:true,reason});
+ const cut=reason=>auto('cut',reason);
+ if(p.resume!=null)return cut('接回已有画面');
+ if(duration<1.4||prev.t1-prev.t0<1)return cut('短镜头保留阅读时间');
+ if(b==='host'){
+  if(opts.presenter&&!opts.calm&&prev.p.host)return auto('grow','从口播窗口回到主持人');
+  if(opts.presenter&&!opts.calm&&evidence.has(a)&&prev.enter==='cut')return auto('drop','证据页落下，回到主持人');
+  return cut('回到口播');
+ }
+ if(a==='host'||p.host||prev.p.host)return cut('保持口播画面稳定');
+ if(a==='person'&&b==='person')return auto(prev.enter==='push'?'push-right':'push','切换并列人物');
+ if(a===b||a==='title'||b==='statement')return cut('保留同类画面或结论');
+ if(prev.enter!=='cut')return cut('避免连续使用动效');
+ const recent=out.slice(-4);
+ const candidates=[];
+ if(b==='title')candidates.push(['fade','章节切换']);
+ else if(footage.has(a)&&analysis.has(b))candidates.push(['blur','从实拍转入分析']);
+ else if(analysis.has(a)&&evidence.has(b))candidates.push(['through','推近原文证据']);
+ else if(evidence.has(a)&&footage.has(b))candidates.push(['whip','从原文切到实拍']);
+ else if(evidence.has(a)&&analysis.has(b))candidates.push(['fade','从证据过渡到数据']);
+ const flat=typeof def.flat==='function'?def.flat(p):def.flat;
+ if(flat&&duration>=2&&a!=='statement'&&b!=='title')candidates.push(['flat','在上一镜上展开新信息']);
+ const choice=candidates.find(([type])=>!recent.some(s=>s.enter===type));
+ return choice?auto(...choice):cut('直接切换');
+}
+
 // ---------- 绑定一条片 ----------
 async function use(F){
  const T=timer(F.T);
@@ -315,8 +402,8 @@ async function use(F){
     walk(v[k],`${path}.${k}`);}
   };
   list.forEach((sp,i)=>{
-   if(sp?.resume){
-    const allowed=new Set(['scene','until','says','enter','tone','note','host','resume','factIds','plan']);
+   if(sp?.resume!=null){
+    const allowed=new Set(['scene','until','says','enter','tone','note','host','pipIn','resume','factIds','plan','keyframes','throughAt','throughScale']);
     for(const k in sp){if(k[0]==='_'||allowed.has(k))continue;errs.push(`第 ${i+1} 镜（resume ${sp.resume}）：resume 镜头只写通用字段（scene、until、says、enter、note），不要重复写 ${k}`);}
     return;
    }
@@ -327,10 +414,7 @@ async function use(F){
     if(!known.has(k)){const g=guess(k,known);
      if(!V.has(k)||g)errs.push(`${tag}：不认识参数 ${k}${g?`，是不是 ${g}？`:''}（${sp.scene} 能写的：${can()}；通用的：until、says、enter、tone、note）`);
      else warns.push(`${tag}：${sp.scene} 不读参数 ${k}，写了也不会画出来（${sp.scene} 能写的：${can()}）`);}
-    else if(k==='plan'){
-     for(const key of Object.keys(sp.plan))if(!['asset','prop','action','fallback'].includes(key))errs.push(tag+'：plan 不支持 '+key);
-    }
-    else walk(sp[k],`${tag}.${k}`);}
+    else if(k!=='plan')walk(sp[k],`${tag}.${k}`);}
   });
   return {errs,warns};
  }
@@ -343,53 +427,25 @@ async function use(F){
   if(errs.length)throw Error(`镜头表有 ${errs.length} 处写错了：\n`+errs.join('\n'));
   ck.warns.forEach(warn);
   await Promise.all([...scanImgs(list)].map(loadImg));
-  let t0=0;const out=[],kept=new Map();
-  const AUTO=opts.autoEnter!==false;
-  for(let i=0;i<list.length;i++){
-   const sp=list[i],last=i===list.length-1;
-   // ---------- resume：接着之前 keep 的场景继续播（不重新进场、动画时钟在主持人镜头期间暂停） ----------
-   if(sp.resume!=null){
-    if(typeof sp.resume!=='string'||!kept.has(sp.resume))throw Error(`第 ${i+1} 镜（resume ${sp.resume}）：前面没有带 keep:'${sp.resume}' 的场景`);
-    const st=kept.get(sp.resume),tag=`第 ${i+1} 镜（resume ${st.scene}${sp.says?`：${sp.says}`:''}）`;
-    if(sp.scene!=null&&sp.scene!==st.scene)throw Error(`${tag}：resume 要接回同一个场景 ${st.scene}，不能改成 ${sp.scene}`);
-    if(sp.until==null&&!last)throw Error(`${tag}：要写 until（这一镜到哪一刻结束，比如 '@b05'——下一句开口）`);
-    const t1=sp.until==null?F.T.duration:T(sp.until);
-    if(t1<=t0+.3)throw Error(`${tag}：until ${sp.until} = ${t1.toFixed(2)} 秒，比这一镜开始的 ${t0.toFixed(2)} 秒早，或者短于 0.3 秒`);
-    const enter=sp.enter??'cut';if(!ENTERS.includes(enter))throw Error(`${tag}：enter 只能是 ${ENTERS.join(' / ')}`);
-    const p=st.p,c={i,t0,t1,d:t1-t0,T,K,p,enter,prev:out[i-1]?.f??null,tag,warn:m=>warn(`${tag}：${m}`)};
-    c.at=v=>v==null?null:T(v);
-    c.bg=(t,cam,camp,o={})=>enter==='flat'&&c.prev?MV.layFlat(t,{t0:c.t0,d:.7,html:MV.still(c.prev,c.t0-.01),why:sp.says}):L(cam,camp,o.z??.25,o.html??stage(o),{zi:0});
-    const baseR=t=>st.base(st.pausedAbs+(t-t0));
-    const f=wrapEnter(baseR,c);
-    F.shot(t0,t1,f);
-    st.pausedAbs+=(t1-t0);
-    if(sp.keep!=null){if(typeof sp.keep!=='string')throw Error(`${tag}：keep 要写字符串 id`);if(sp.keep!==sp.resume&&kept.has(sp.keep))throw Error(`${tag}：keep 的 id「${sp.keep}」已经被占用了`);kept.set(sp.keep,st);}
-    out.push({i,scene:st.scene,t0,t1,says:sp.says??st.p.says??'',enter,f,p,resume:sp.resume});
-    t0=t1;continue;
-   }
+
+  const out=[];
+  const parts=intervals(list,T,F.T.duration);
+  for(const [i,{sp,t0,t1,start,track}] of parts.entries()){
    const tag=`第 ${i+1} 镜（${sp.scene??'?'}${sp.says?`：${sp.says}`:''}）`,def=SCENES[sp.scene];
    if(!def)throw Error(`${tag}：没有这个场景。能用的：${Object.keys(SCENES).join('、')}`);
-   if(sp.until==null&&!last)throw Error(`${tag}：要写 until（这一镜到哪一刻结束，比如 '@b05'——下一句开口）`);
-   const t1=sp.until==null?F.T.duration:T(sp.until);
-   if(t1<=t0+.3)throw Error(`${tag}：until ${sp.until} = ${t1.toFixed(2)} 秒，比这一镜开始的 ${t0.toFixed(2)} 秒早，或者短于 0.3 秒`);
    const p={...(def.defaults??{}),...sp};
    for(const k of def.need??[])if(p[k]==null)throw Error(`${tag}：缺参数 ${k}${def.help?.[k]?`（${def.help[k]}）`:''}`);
-   // 智能转场：显式写 enter 优先；没写时按前后镜头类型自动选（K.film(list,{autoEnter:false}) 可关掉）
    const prev=out[i-1];
-   let enter,enterAuto=false;
-   if(sp.enter!=null)enter=sp.enter;
-   else if(!AUTO||!prev)enter='cut';
-   else{
-    enterAuto=true;
-    const prevScene=prev.scene,curFlat=typeof def.flat==='function'?!!def.flat(p):!!def.flat;
-    if(sp.scene==='host'||prevScene==='host'||['title','statement'].includes(sp.scene))enter='cut';
-    else if(sp.scene==='person'&&prevScene==='person')enter=prev.enter==='push'?'push-right':prev.enter==='push-right'?'push':'push';
-    else if(curFlat&&!['title','statement'].includes(prevScene)&&prev.enter!=='flat')enter='flat';
-    else enter='cut';
-   }
-   if(!ENTERS.includes(enter))throw Error(`${tag}：enter 只能是 ${ENTERS.join(' / ')}`);
-   const c={i,t0,t1,d:t1-t0,T,K,p,enter,prev:prev?.f??null,tag,warn:m=>warn(`${tag}：${m}`)};
-   c.at=v=>v==null?null:T(v);
+   const {enter,enterAuto=false,reason}=pickEnter(out,p,def,t1-t0,opts);
+   const hostEnter=enter==='grow'||enter==='drop';
+   if(hostEnter&&(sp.scene!=='host'||!window.KIT_HOST))throw Error(`${tag}：enter:'${enter}' 只给 scene:'host' 用`);
+   if(!hostEnter&&!ENTERS.includes(enter))throw Error(`${tag}：enter 只能是 ${ENTERS.join(' / ')}`);
+   const local=localTimer(track,T);
+   const c={i,t0:track.start,t1:track.end,d:track.end-track.start,T:local,K,p,enter,prev:prev?.f??null,tag,warn:m=>warn(`${tag}：${m}`)};
+   c.at=v=>v==null?null:local(v);
+   // 原镜头的机位和入场参数只初始化一次，返回时只包本次的转场。
+   if(sp.resume!=null)c.enter=track.intro;
+   else track.intro=enter;
    // 画风的硬规矩：写了也照默认画，只提醒
    if(sp.tone!=null&&!TONE[sp.tone])c.warn(`tone:'${sp.tone}' 不再当整屏底色，按 navy 画（底色只有 navy / charcoal / wine；公司颜色写在 color 里）`);
    if(p.glow&&!def.glow)c.warn(`开了 glow（颜色光）：原版只有人物镜头（person）身后有一团品牌色，别的场景开了像零几年的 PPT；确定要就留着`);
@@ -398,31 +454,33 @@ async function use(F){
    if(enN&&!def.vert)c.warn(`${enN} 个圆盘 / 节点 / 卡片 / 表头写了 en（英文小字）：英文小字只跟着眉题和片名，别处删掉`);
    if(sp.brow&&A(sp.nodes).some(n=>n.type==='num'&&n.brow))c.warn('整张图的 brow 和 num 节点的 brow 同时写了：一帧最多一组眉题');
    if(enter==='flat'&&c.prev&&!(typeof def.flat==='function'?def.flat(p):def.flat))c.warn(`enter:'flat'（上一镜倒成桌面）只给"站在桌面上"的场景用（${Object.keys(SCENES).filter(k=>SCENES[k].flat).join('、')}；title、statement 不带 items 时）；${sp.scene} 铺满画面，会和倒下去的上一镜叠在一起，改用 cut 或 blur`);
-   // 背景：enter:'flat' 时是上一镜倒下去的桌面，否则是这一镜自己的舞台
-   c.bg=(t,cam,camp,o={})=>enter==='flat'&&c.prev?MV.layFlat(t,{t0:c.t0,d:.7,html:MV.still(c.prev,c.t0-.01),why:sp.says}):L(cam,camp,o.z??.25,o.html??stage(o),{zi:0});   // 底层 z-index:0，写在后面的东西自然盖在上面
-   if(def.prep)await def.prep(p,c);
-   def.check?.(p,c);
-   const base=def.make(p,c);
-   const decorated=!def.vert&&KIT.X?KIT.X.decorate(base,p,c):base;
-   const f=wrapEnter(decorated,c);
-   F.shot(t0,t1,f);
-   out.push({i,scene:sp.scene,t0,t1,says:sp.says??'',enter,f,p,enterAuto});
-   if(sp.keep!=null){
-    if(typeof sp.keep!=='string')throw Error(`${tag}：keep 要写字符串 id`);
-    if(kept.has(sp.keep))throw Error(`${tag}：keep 的 id「${sp.keep}」已经被占用了`);
-    kept.set(sp.keep,{scene:sp.scene,def,p,base:decorated,pausedAbs:t1});
+   // 每次上屏的入场用全片时间，场景内部的动画使用扣除插播后的时间。
+   c.bg=(t,cam,camp,o={})=>enter==='flat'&&c.prev
+    ?MV.layFlat(t,{t0:start,d:.7,html:MV.still(c.prev,t0-.01),why:sp.says})
+    :L(cam,camp,o.z??.25,o.html??stage(o),{zi:0});
+   let decorated=track.draw;
+   if(!decorated||enter==='flat'||p.host!==track.source.host||p.tone!==track.tone){
+    if(def.prep)await def.prep(p,c);
+    def.check?.(p,c);
+    const base=def.make(p,c);
+    decorated=!def.vert&&KIT.X?KIT.X.decorate(base,p,c):base;
+    if(sp.keep!=null){track.draw=decorated;track.tone=p.tone;}
    }
-   t0=t1;
+   if(!def.vert&&KIT.X)KIT.X.reviewFrames(p,{t0,t1,T,tag});
+   const draw=sp.resume==null?decorated:t=>decorated(start+(t-t0));
+   const f=hostEnter?KIT_HOST.transition(enter,draw,prev,t0):wrapEnter(draw,{...c,t0,t1,enter});
+   F.shot(t0,t1,f);
+   out.push({i,scene:sp.scene,t0,t1,says:sp.says??'',enter,f,p,enterAuto,reason,resume:sp.resume});
   }
   lint(out);
   K.shots=out;
   const reportShot=s=>{
    const row={i:s.i,scene:s.scene,t0:+s.t0.toFixed(2),t1:+s.t1.toFixed(2),says:s.says,enter:s.enter};
-   if(s.enterAuto)row.enterAuto=true;
+   if(s.enterAuto){row.enterAuto=true;row.enterReason=s.reason;}
+   if(s.p.keep)row.keep=s.p.keep;
    if(s.resume)row.resume=s.resume;
-   if(s.p._review&&!s.resume)Object.assign(row,{keyframes:s.p._review,host:s.p.host,plan:s.p.plan??{},
+   if(s.p._review)Object.assign(row,{keyframes:s.p._review,host:s.p.host,plan:s.p.plan??{},
      facts:A(s.p.factIds),assets:[...scanImgs(s.p)]});
-   else if(s.resume)Object.assign(row,{host:s.p.host,plan:s.p.plan??{},facts:A(s.p.factIds),assets:[...scanImgs(s.p)]});
    // 她出镜的镜头（数字人生成按这些镜头逐段生成，见 scripts/gen_host.py）
    const onHost=s.scene==='host'||s.scene.startsWith('v-host')||!!s.p.host||!!s.p._av||!!s.p._hostOn||((s.scene==='v-clip'||s.scene==='v-full')&&s.p.avatar!==false&&(s.scene==='v-clip'||s.p.avatar));
    if(onHost)row.host=s.scene==='host'||s.scene.startsWith('v-host')?'room':(s.p.host??(s.p._av?'avatar':true));

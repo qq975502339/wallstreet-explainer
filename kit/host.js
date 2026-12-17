@@ -92,8 +92,8 @@ async function use(K,o={}){
  window.KIT_HOST.clipSrc=F.clipSrc;
  // 每一镜加 host:'pip' / 'window'：把那一镜的画面包一层
  const film0=K.film;
- K.film=async list=>{
-  const out=await film0(list);
+ K.film=async (list,opts={})=>{
+  const out=await film0(list,{...opts,presenter:true,calm:HOST.calm});
   for(let i=0;i<out.length;i++){
    const s=out[i],form=s.p.host;if(!form)continue;
    if(!['pip','window'].includes(form))throw Error(`第 ${i+1} 镜：host 只能写 'pip' 或 'window'（全屏口播用 scene:'host'）`);
@@ -190,29 +190,18 @@ KIT.scene('host',{
 });
 const K2=KIT;
 
-// enter:'grow' / 'drop'：在 K.film 里接上一镜（kit.js 的 wrapEnter 不认识这两个，这里先把它们换成 cut，再自己包）
-const film1=KIT.use;
-KIT.use=async F=>{
- const K=await film1(F);
- const film0=K.film;
- K.film=async (list,opts={})=>{
-  const ent=list.map(sp=>sp&&['grow','drop'].includes(sp.enter)?sp.enter:null);
-  const out=await film0(list.map((sp,i)=>ent[i]?{...sp,enter:'cut'}:sp),opts);
-  out.forEach((s,i)=>{if(!ent[i])return;s.enter=ent[i];s.enterAuto=false;const prev=out[i-1];if(!prev)return;
-   if(s.scene!=='host')throw Error(`第 ${i+1} 镜：enter:'${ent[i]}' 只给 scene:'host'（回到她的房间）用`);
-   const base=s.f,t0=s.t0,pf=prev.p.host,pfun=prev.f;
-   s.f=ent[i]==='grow'?t=>{const u=t-t0;if(u>=.5||!pf||HOST.calm)return base(t);
+// 统一由 K.film 选择并登记转场。主持人用全片时钟，保留之前的圆窗/竖窗动画。
+function transition(enter,base,prev,t0){
+   if(!prev)return base;
+   const pf=prev.p.host,pfun=prev.f;
+   return enter==='grow'?t=>{const u=t-t0;if(u>=.5||!pf||HOST.calm)return base(t);
      const e=IO(u/.5),from=pf==='window'?winView(t):pipView(t),v=morph(from,fullView(),e);
      return `<div class="k-full">${MV.still(pfun,t0-.01)}</div><div class="k-full" style="z-index:70">${lookIn(v.box,v,base(t),{ring:e<.85})}</div>`;}
     :t=>{const u=t-t0;if(u>=.42)return base(t);
      // 上一镜整张往下掉（带竖向运动模糊），她的房间一直在后面。里面那层裁到画面大小：舞台、原文页都比画面大，不裁就从上面露出来
      const e=C(u/.42)**2.2,dy=e*1150,v=(C((u+1/30)/.42)**2.2-e)*1150;
      return base(t)+`<div class="k-full" style="z-index:80;transform:translateY(${f1(dy)}px);filter:${S25.mbF(0,v,14)}drop-shadow(0 -20px 40px #0009)"><div class="k-full" style="overflow:hidden">${MV.still(pfun,t0-.01)}</div></div>`;};
-   const sh=F.shots.find(x=>x.t0===s.t0);if(sh)sh.f=s.f;});
-  return out;
- };
- return K;
-};
+}
 
 const css=`.h-wall{position:absolute;box-shadow:14px 22px 40px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.4);transform-origin:50% 0}
 .h-wall.pic{border:7px solid #efe8da;border-radius:6px;background:#111;overflow:hidden}
@@ -227,5 +216,5 @@ const css=`.h-wall{position:absolute;box-shadow:14px 22px 40px rgba(0,0,0,.55),0
 .h-win.ring{box-shadow:0 0 0 4px #f4f1ea,0 24px 60px rgba(0,0,0,.75)}
 .h-panel{position:absolute;overflow:hidden;background:#0b1019;box-shadow:0 0 0 1.5px rgba(255,255,255,.16),0 30px 80px rgba(0,0,0,.8)}`;
 const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
-window.KIT_HOST={use,lookIn,HOST,roomSrc,cutSrc,headX,roomHTML,winHTML,morph,pipView,winView,fullView,PIP,WIN,PANEL,FACE,wallItem};
+window.KIT_HOST={use,transition,lookIn,HOST,roomSrc,cutSrc,headX,roomHTML,winHTML,morph,pipView,winView,fullView,PIP,WIN,PANEL,FACE,wallItem};
 })();

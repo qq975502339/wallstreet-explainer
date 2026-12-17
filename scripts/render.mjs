@@ -18,7 +18,7 @@ import {spawn, spawnSync} from 'node:child_process'; import {once} from 'node:ev
 import {createRequire} from 'node:module'; import fsSync from 'node:fs'; import {fileURLToPath} from 'node:url';
 import {chunks,fingerprint,countFrames} from './lib/chunks.mjs';
 import {review} from './lib/review.mjs';
-import {parseVisual} from './lib/visual.mjs';
+import {auditVisual} from './lib/visual.mjs';
 import {stub} from './timeline_stub.mjs';
 
 const arg = k => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : null; };
@@ -136,13 +136,8 @@ if (has('--check')) {
   if (errs.length) console.log('页面报错（先修）：\n- ' + [...new Set(errs)].slice(0, 8).join('\n- '));
   if (!r) { console.log('页面里没有镜头表：film.js 没用 K.film（手写的片子用 --moves 查手法）'); process.exit(0); }
   if (!VERT) {
-    const vf = path.join(here, 'visual.md');
-    if (!fsSync.existsSync(vf)) r.warns.unshift('缺 visual.md 选题视觉设计表：复制 starter/visual.md 填写主道具、背景、视觉隐喻与贯穿元素，再跑 node scripts/plan.mjs <片目录> --visual');
-    else {
-      const v = parseVisual(fsSync.readFileSync(vf, 'utf8'), here);
-      for (const e of v.errors) r.warns.unshift('选题视觉设计表：' + e);
-      for (const w of v.warnings) r.warns.unshift('选题视觉设计表：' + w);
-    }
+    r.visual=auditVisual(here,r.shots);
+    r.warns.unshift(...r.visual.warnings.map(w=>'选题视觉设计表：'+w));
   }
   fsSync.writeFileSync(path.join(out, 'check.json'), JSON.stringify(r, null, 1));   // 同一份镜头表和提醒，给别的脚本读（kit/gallery/make.py）
   console.log('镜  时间            时长   场景        接法       says');

@@ -1,7 +1,7 @@
 window.ready=(async()=>{
   const F=await FB.init({fonts:KIT.FONTS}), K=await KIT.use(F);
   const pic=x=>'assets/stickers/'+x+'.png';
-  const cup=pic('cup'),green=pic('cup_green'),store=pic('coffeehouse'),coin=pic('coin'),sack=pic('sack');
+  const cup='$visual:主道具',green=pic('cup_green'),store=pic('coffeehouse'),coin=pic('coin'),sack=pic('sack');
   const orders=[{label:'到店',value:12},{label:'外卖',value:8,img:green}];
   const source='虚构门店 · 教学演算',x=['第一周','第二周','第三周','第四周'];
   const shots=[
@@ -10,7 +10,7 @@ window.ready=(async()=>{
       elements:[{kind:'bubble',text:'少了多少钱？',x:960,y:120,w:380},
         {kind:'coinflow',img:coin,from:[1210,802],to:[710,802],arc:42,d:1.6,loop:true}],
       plan:{asset:'示例贴纸',prop:'金币',action:'从平台流向门店',fallback:'保留文字与箭头'}},
-    {scene:'tree',says:'拆分订单渠道',title:'20 杯咖啡去了哪里？',
+    {scene:'tree',says:'拆分订单渠道',plan:{mainProp:true,action:'同一杯咖啡分成到店与外卖两路'},title:'20 杯咖啡去了哪里？',
       root:{label:'全部订单',children:[{label:'到店',icon:cup,children:[{label:'12 杯'}]},
         {id:'delivery',label:'外卖',icon:green,children:[{label:'8 杯'}]}]},
       focus:[{id:'delivery',at:'@b1:线上'}],source},

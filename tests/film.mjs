@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {auditVisual} from '../scripts/lib/visual.mjs';
 import path from 'node:path';
 import os from 'node:os';
 import vm from 'node:vm';
@@ -53,6 +54,12 @@ const run=async mode=>{
   script('plan','--visual');
   assert.equal(JSON.parse(read('visual.json'))['道具画风'],'sticker25d');
   assert.match(read('out/director.md'),/从平台流向门店/);
+  assert.match(read('out/director.md'),/主道具引用镜号/);
+  const audit=auditVisual(dir,report.shots);
+  assert.ok(audit.used.includes(2)&&audit.used.length>1);
+  assert.deepEqual(audit.warnings,[]);
+  assert.match(report.shots[1].assets.join(),/cup\.png/);
+  assert.ok(report.shots.some(s=>s.enterAuto&&s.enterReason));
   assert.equal(exec("KIT.X.calculate('2*(4+6)÷5',new Map())"),4);
   assert.throws(()=>exec("KIT.X.calculate('1/0',new Map())"),/零/);
   assert.throws(()=>exec("KIT.X.style({look:'unknown'})"),/sticker25d/);
@@ -112,12 +119,74 @@ const run=async mode=>{
   assert.equal(normalize(resumed[2].f(3)),normalize(resumed[0].f(2)));
   assert.equal(normalize(resumed[2].f(4.5)),normalize(resumed[0].f(3.5)));
   await assert.rejects(film([{scene:'number',resume:'nope',says:'断',until:5}]),/没有带 keep/);
+
+  // A 10-second animation advances only while the retained scene is on screen.
+  const moving={scene:'number',keep:'n',value:100,until:2,says:'移动',
+    elements:[{kind:'prop',img,from:[100,500],to:[1100,500],linear:true,d:10,at:0}]};
+  const away={scene:'tree',root:{label:'中间'},says:'插播',until:3};
+  const back={resume:'n',says:'继续',until:5};
+  const seq=await film([moving,away,back,{...away,until:6},{...back,until:8}],{autoEnter:false});
+  const pos=(i,t)=>seq[i].f(t).match(/wx-sticker[^>]*?left:([^;]+)/)[1];
+  assert.equal(pos(4,6),'500.0px');
+  assert.equal(pos(2,3),'300.0px');
+  assert.equal(pos(0,1.9999),pos(2,3));
+  assert.equal(pos(2,4),'400.0px');
+  assert.equal(pos(4,7),'600.0px');
+  const timeline=JSON.parse(read('timeline.json'));
+  const returnAt=timeline.beats[2].start;
+  const anchored=await film([{...moving,until:'@b1',elements:[{kind:'tag',text:'费用更新',at:'@b2+1'}]},
+    {...away,until:'@b2'},{...back,until:'@b3',keyframes:[{at:'@b2+1.6',label:'更新后'}]}]);
+  assert.doesNotMatch(anchored[2].f(returnAt+.8),/费用更新/);
+  assert.match(anchored[2].f(returnAt+1.5),/费用更新/);
+  assert.equal(context.KIT_REPORT.shots[2].keyframes[0].t,returnAt+1.6);
+  const calc=await film([{scene:'calculator',keep:'n',says:'余款',until:2,
+    fields:[{id:'fee',label:'服务费',value:2}],results:[{id:'balance',expr:'(12-fee)*8',label:'余额',unit:'元'}],
+    changes:[{at:4,values:{fee:3}}]},away,back]);
+  assert.match(calc[2].f(3.5),/80元/);
+  assert.match(calc[2].f(4.7),/72元/);
+  const updated=await film([{...moving,plan:{action:'原镜头'}},away,
+    {...back,plan:{action:'接续'},host:'pip',enter:'flat',factIds:['F01']}]);
+  const row=context.KIT_REPORT.shots[2];
+  assert.match(updated[2].f(3.4),/rotateX\(/);
+  assert.equal(row.host,'pip');assert.equal(row.plan.action,'接续');assert.equal(row.facts[0],'F01');
+  assert.equal(context.KIT_REPORT.shots[0].plan.action,'原镜头');
+  const presenter=async(list,options={})=>exec(`(async()=>{const k=await KIT.use(await FB.init());await KIT_HOST.use(k);return k.film(${JSON.stringify(list)},${JSON.stringify(options)})})()`);
+  const off=await presenter([away,{...moving,until:6}],{autoEnter:false});
+  assert.equal(off[1].enter,'cut');
+  const room={scene:'host',says:'主持人',until:6};
+  for(const enter of ['grow','drop']){
+    const shots=await presenter([{...away,host:'pip'},{...room,enter}]);
+    assert.equal(shots[1].enter,enter);
+    assert.equal(context.KIT_REPORT.shots[1].enter,enter);
+    assert.doesNotMatch(shots[1].f(3.2),/NaN|Infinity/);
+  }
+  assert.equal((await presenter([{...away,host:'pip'},room]))[1].enter,'grow');
+  const docShot={scene:'article',img,marks:[{r:[50,50,200,40],at:4}],until:6,says:'证据'};
+  assert.equal((await film([away,docShot]))[1].enter,'through');
+  assert.equal((await film([away,{...moving,until:3.8}]))[1].enter,'cut');
+  console.log('continuity, timers, transitions and presenter OK');
   const vf=path.join(dir,'visual.md');
   const goodVisual=fs.readFileSync(vf,'utf8');
+  const spec=JSON.parse(read('visual.json'));
+  const compiled=path.join(dir,'visual.json');
+  fs.writeFileSync(compiled,JSON.stringify({...spec,'主道具':'assets/stickers/coin.png'}));
+  const rebound=await single({scene:'pictogram',img:'$visual:主道具',grid:{n:10,hi:5}});
+  assert.equal(rebound.p.img,'assets/stickers/coin.png');
+  fs.writeFileSync(compiled,JSON.stringify({...spec,'道具画风':'flat'}));
+  await assert.rejects(single({scene:'pictogram',img:'$visual:主道具',grid:{n:10,hi:5}}),/sticker25d/);
+  fs.writeFileSync(compiled,JSON.stringify(spec));
+  fs.writeFileSync(vf,goodVisual.replace('示例账单','F02 示例账单'));
+  const flagged=auditVisual(dir,[{i:0,plan:{mainProp:true},facts:['F01'],assets:[]}]).warnings.join(' ');
+  for(const reason of ['过期','第 1 镜','全片未引用','F02 缺少','F01 在镜头中使用'])assert.ok(flagged.includes(reason),flagged);
   fs.writeFileSync(vf,goodVisual.replace('| 道具画风 | sticker25d |','| 道具画风 | flat |'));
-  const bad=spawnSync(process.execPath,[path.join(root,'scripts','plan.mjs'),dir,'--visual'],{encoding:'utf8'});
-  assert.notEqual(bad.status,0);
-  assert.match(bad.stderr,/sticker25d/);
+  // A file descriptor also works on Windows hosts that forbid child-process pipes.
+  const log=path.join(dir,'visual-error.log'),fd=fs.openSync(log,'w');
+  try{
+    const bad=spawnSync(process.execPath,[path.join(root,'scripts','plan.mjs'),dir,'--visual'],{stdio:['ignore','ignore',fd]});
+    if(bad.error)throw bad.error;
+    assert.equal(bad.status,1);
+  }finally{fs.closeSync(fd)}
+  assert.match(read('visual-error.log'),/sticker25d/);
   fs.writeFileSync(vf,goodVisual);
 };
 try{

@@ -8,6 +8,7 @@
 //   node scripts/new_film.mjs <片子目录> --sync     老片子：只把 lib/ 和 assets/kit/ 更新到 skill 的最新版（film.js、素材不动）
 // 字体不拷：fonts/ 是指向字体目录的联接，联接建不了才拷。字体目录写在 scripts/local.json 的 fonts_dir（没写就用 skill 里的 fonts/）。
 import fs from 'node:fs'; import path from 'node:path'; import {fileURLToPath} from 'node:url';
+import {exportVisual} from './lib/visual.mjs';
 import {stub} from './timeline_stub.mjs';
 
 const SK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -61,6 +62,7 @@ if (!VERT) {
   cp(visualSrc, path.join(D,'visual.md'));
   if (MORE) {
     fs.cpSync(path.join(src,'assets'),path.join(D,'assets'),{recursive:true});
+    exportVisual(D);
     cp(path.join(SK,'THIRD_PARTY_NOTICES.md'),path.join(D,'THIRD_PARTY_NOTICES.md'));
   }
 }

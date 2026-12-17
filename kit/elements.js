@@ -51,15 +51,21 @@
   }
   // 事实只读入一次。只允许取指定字段，不把文案当表达式执行。
   async function resolveFacts(list){
-    const hasRef=v=>typeof v==='string'?v.startsWith('$fact:'):
-      v&&(Array.isArray(v)||Object.getPrototypeOf(v)===Object.prototype)&&Object.values(v).some(hasRef);
-    const needs=s=>s.factIds!=null||hasRef(s);
-    if(!list.some(needs))return list;
-    const r=await fetch('facts.json');
-    check(r.ok,'使用 factIds 时需要 facts.json，先运行 scripts/plan.mjs');
-    const db=await r.json();
+    const hasRef=(v,prefix)=>typeof v==='string'?v.startsWith(prefix):
+      v&&(Array.isArray(v)||Object.getPrototypeOf(v)===Object.prototype)&&Object.values(v).some(x=>hasRef(x,prefix));
+    const needsFacts=s=>s.factIds!=null||hasRef(s,'$fact:');
+    const needsVisual=s=>hasRef(s,'$visual:');
+    const read=async(name,option='')=>{
+      const r=await fetch(name+'.json');
+      check(r.ok,'缺少 '+name+'.json，先运行 scripts/plan.mjs <片目录> '+option);
+      return r.json();
+    };
+    const db=list.some(needsFacts)?await read('facts'):null;
+    const visual=list.some(needsVisual)?await read('visual','--visual'):null;
+    if(visual)check(visual['道具画风']==='sticker25d','道具只支持 sticker25d');
+    if(!db&&!visual)return list;
     return list.map(shot=>{
-      if(!needs(shot))return shot;
+      if(!needsFacts(shot)&&!needsVisual(shot))return shot;
       const refs=arr(shot.factIds);
       for(const id of refs){
         const fact=db[id];
@@ -67,6 +73,12 @@
       }
       function bind(v){
         if(typeof v==='string'){
+          if(v.startsWith('$visual:')){
+            const key=v.slice(8),value=visual?.[key];
+            check(typeof value==='string'&&value.trim()&&Object.hasOwn(visual,key),'无效视觉引用 '+v);
+            if(key==='主道具')check(/\.(png|jpe?g|webp|svg)$/i.test(value),'主道具需要填写图片路径');
+            return value;
+          }
           const m=/^\$fact:([\w-]+)\.(value|text|source|unit|date)$/.exec(v);
           if(v.startsWith('$fact:'))check(m,'事实引用格式错误 '+v);
           if(m){check(refs.includes(m[1])&&db[m[1]][m[2]]!=null,`无效事实引用 ${v}`);return db[m[1]][m[2]]}
@@ -81,14 +93,16 @@
   function decorate(base,p,c){
     X.style(p);
     const layers=arr(p.elements).map(o=>element(o,c));
-    const frames=arr(p.keyframes).map(o=>{
-      const t=c.at(o.at);
-      check(t!=null&&t>=c.t0&&t<c.t1,`${c.tag}：审片时刻超出镜头`);
-      return {t,label:o.label??p.says};
-    });
-    p._review=frames.length?frames:[{t:Math.max(c.t0,c.t1-.3),label:p.says}];
     if(!layers.length)return base;
     return t=>base(t)+`<div class="k-full wx-overlay" style="z-index:55">${layers.map(f=>f(t)).join('')}</div>`;
+  }
+  function reviewFrames(p,{t0,t1,T,tag}){
+    const frames=arr(p.keyframes).map(o=>{
+      const t=T(o.at);
+      check(t!=null&&t>=t0&&t<t1,`${tag}：审片时刻超出镜头`);
+      return {t,label:o.label??p.says};
+    });
+    p._review=frames.length?frames:[{t:Math.max(t0,t1-.3),label:p.says}];
   }
   const panel=(p,c,draw)=>t=>{
     const cam={x:960,y:540,s:1};
@@ -99,5 +113,5 @@
     for(const f of keys)check(f.t!=null&&(f.id==='all'||items.some((n,i)=>(n.id??i)===f.id)),`${c.tag}：focus 找不到 ${f.id}`);
     return t=>keys.findLast(f=>t>=f.t)?.id??'all';
   };
-  Object.assign(X,{pos,box,label,svg,line,panel,decorate,resolveFacts,focus});
+  Object.assign(X,{pos,box,label,svg,line,panel,decorate,reviewFrames,resolveFacts,focus});
 })();
