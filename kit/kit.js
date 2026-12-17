@@ -294,7 +294,7 @@ function intervals(list,T,duration){
    if(!track)throw Error(`${tag}：前面没有带 keep:'${shot.resume}' 的场景`);
    if(shot.scene!=null&&shot.scene!==track.source.scene)throw Error(`${tag}：resume 要接回同一个场景 ${track.source.scene}`);
    // 入场和审片帧属于本次上屏。复制原配置，避免复用镜头的 host、plan 等倒灌。
-   const {keep,enter,until,keyframes,...source}=track.source;
+   const {keep,enter,until,keyframes,prompt,...source}=track.source;
    sp={...source,...shot};
   }else{
    track={source:shot,start:t0,end:t0,parts:[]};
@@ -376,7 +376,7 @@ async function use(F){
  // ---------- 参数名查一遍：写错的参数（lable、untill）模板不认识，会被静默丢掉，看不了图的模型根本发现不了 ----------
  // 每个场景只认自己的参数：help、defaults、need 里写了的，加上模板代码里读到的 p.xxx（board 家族的代码在 def.code 里）。
  // 嵌套在 items / nodes / steps 里的字段名，对照模板代码里出现过的所有名字。note 随便写备注，'_' 开头的不查，custom 不查。
- const FREE=['scene','until','says','enter','tone','glow','dust','throughAt','throughScale','note','host','pipIn','skin','hero','keep','resume'];   // host：'pip' / 'window'，真人口播层（host.js）；keep/resume：跨镜头场景复用
+ const FREE=['scene','until','says','enter','tone','glow','dust','throughAt','throughScale','note','host','pipIn','skin','hero','keep','resume','prompt'];   // host：'pip' / 'window'，真人口播层（host.js）；keep/resume：跨镜头场景复用
  let VOCAB;
  async function vocab(){
   if(VOCAB!==undefined)return VOCAB;
@@ -403,7 +403,7 @@ async function use(F){
   };
   list.forEach((sp,i)=>{
    if(sp?.resume!=null){
-    const allowed=new Set(['scene','until','says','enter','tone','note','host','pipIn','resume','factIds','plan','keyframes','throughAt','throughScale']);
+    const allowed=new Set(['scene','until','says','enter','tone','note','host','pipIn','resume','prompt','factIds','plan','keyframes','throughAt','throughScale']);
     for(const k in sp){if(k[0]==='_'||allowed.has(k))continue;errs.push(`第 ${i+1} 镜（resume ${sp.resume}）：resume 镜头只写通用字段（scene、until、says、enter、note），不要重复写 ${k}`);}
     return;
    }
@@ -414,7 +414,7 @@ async function use(F){
     if(!known.has(k)){const g=guess(k,known);
      if(!V.has(k)||g)errs.push(`${tag}：不认识参数 ${k}${g?`，是不是 ${g}？`:''}（${sp.scene} 能写的：${can()}；通用的：until、says、enter、tone、note）`);
      else warns.push(`${tag}：${sp.scene} 不读参数 ${k}，写了也不会画出来（${sp.scene} 能写的：${can()}）`);}
-    else if(k!=='plan')walk(sp[k],`${tag}.${k}`);}
+    else if(k!=='plan'&&k!=='prompt')walk(sp[k],`${tag}.${k}`);}
   });
   return {errs,warns};
  }
@@ -484,6 +484,7 @@ async function use(F){
    // 她出镜的镜头（数字人生成按这些镜头逐段生成，见 scripts/gen_host.py）
    const onHost=s.scene==='host'||s.scene.startsWith('v-host')||!!s.p.host||!!s.p._av||!!s.p._hostOn||((s.scene==='v-clip'||s.scene==='v-full')&&s.p.avatar!==false&&(s.scene==='v-clip'||s.p.avatar));
    if(onHost)row.host=s.scene==='host'||s.scene.startsWith('v-host')?'room':(s.p.host??(s.p._av?'avatar':true));
+   if(onHost&&s.p.prompt!=null)row.prompt=s.p.prompt;
    return row;
   };
   window.KIT_REPORT={shots:out.map(reportShot),warns:K.warns};

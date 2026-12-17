@@ -1,6 +1,6 @@
 ---
 name: wallstreet-explainer
-description: 华尔街式的财经/科技解读短片（1–3 分钟，16:9 横屏和 9:16 竖屏两种画幅，风格学自小Lin说；用户说竖屏、9:16、小红书、抖音、手机看，就走竖屏版 kit/VERTICAL.md：29 个 v- 场景照着填），两种模式按有没有真人视频自动选：用户给了口播视频（真人或数字人，一个机位）就走真人口播模式——她是片子的"地面"，证据挂到她身后的墙上、关键词她身后换成织物舞台和巨字、讲证据时缩进圆窗或竖窗再长回全屏；没给就走无人动效包装模式——当事人实拍抠像站在巨字前面；用户只给一张人物图片时，可以用千问 TTS 配音 + AutoDL 数字人按出镜镜头逐段生成口播。两种模式共用：真实的人、新闻原文和官方画面作证据，图形（照片圆盘、金色大数字、柱子、图表、金价线、因果链）只演钱和关系，细斜纹深蓝织物底，克制的 2.5D，每一镜接住上一镜。模板档（镜头表 + render.mjs --check 自检）和手写档。工具：桌面端 yt-dlp 找片下片、新闻截图和荧光笔、逐帧抠像、口播逐字对齐、配音时间线（edge 或千问 Token Plan）、千问/Codex 生图、数字人按出镜镜头生成、逐帧渲染、合成音效、混音。用户说"wallstreet-explainer""wallstreet-presenter""像《AI到底有多烧钱》那样""做一条财经/科技解读""真人口播财经""小Lin说那种""我有口播视频，帮我包装成财经解读""把一笔账讲清楚""我上传一张图生成数字人讲解"时使用。
+description: 华尔街式的财经/科技解读短片（1–3 分钟，16:9 横屏和 9:16 竖屏两种画幅，风格学自小Lin说；用户说竖屏、9:16、小红书、抖音、手机看，就走竖屏版 kit/VERTICAL.md：29 个 v- 场景照着填），两种模式按有没有真人视频自动选：用户给了口播视频（真人或数字人，一个机位）就走真人口播模式——她是片子的"地面"，证据挂到她身后的墙上、关键词她身后换成织物舞台和巨字、讲证据时缩进圆窗或竖窗再长回全屏；没给就走无人动效包装模式——当事人实拍抠像站在巨字前面；用户只给一张人物图片时，可以用千问 TTS 配音 + Vidu S3 离线数字人按出镜镜头逐段生成口播。两种模式共用：真实的人、新闻原文和官方画面作证据，图形（照片圆盘、金色大数字、柱子、图表、金价线、因果链）只演钱和关系，细斜纹深蓝织物底，克制的 2.5D，每一镜接住上一镜。模板档（镜头表 + render.mjs --check 自检）和手写档。工具：桌面端 yt-dlp 找片下片、新闻截图和荧光笔、逐帧抠像、口播逐字对齐、配音时间线（edge 或千问 Token Plan）、千问/Codex 生图、数字人按出镜镜头生成、逐帧渲染、合成音效、混音。用户说"wallstreet-explainer""wallstreet-presenter""像《AI到底有多烧钱》那样""做一条财经/科技解读""真人口播财经""小Lin说那种""我有口播视频，帮我包装成财经解读""把一笔账讲清楚""我上传一张图生成数字人讲解"时使用。
 ---
 
 # 华尔街式财经解读（wallstreet-explainer）
@@ -40,7 +40,7 @@ description: 华尔街式的财经/科技解读短片（1–3 分钟，16:9 横�
   - [横屏财经镜头](kit/FINANCE.md) 覆盖层级拆解、象形统计、动态算账与通用元素。商业、消费、互联网道具统一使用 `sticker25d`。
   - `kit/scenes_plus.js`：`line`（真实日线走势）、`chain`（因果链：打仗 → 油价 → 通胀 → 利率）。
   - `scripts/host_timeline.py`（口播逐字对齐成时间线，口播就是配音）、`scripts/sfx_synth.py`（合成风声、低音撞击、轻响）；`mix.py` 认得口播原声。
-  - `scripts/gen_host.py`：没有口播视频、用户只给一张人物图片时，按她出镜的镜头逐段调 AutoDL `minimax_h3_zm_u24` 生成数字人（横屏/竖屏，每段必须 <15 秒），抽帧写进 `assets/clips/host/`，其余流程和真人口播一样。
+  - `scripts/gen_host.py`：只给一张人物图片时，默认由 Vidu S3 离线 API 按出镜镜头逐段生成数字人，抽帧写进 `assets/clips/host/`，其余流程和真人口播一样。
   - 例子：`examples/gold-rates/`（《打仗了，黄金为什么反而跌》，28 秒）。
 - 无人模式里"当事人抠像站在巨字前面"那一套：有了主持人，这些动作优先给她（`host` 的 `swap`）；当事人回到实拍、圆盘、原文里。`person` 场景照样能用。
 
@@ -80,11 +80,11 @@ node scripts/render.mjs --dir <片子目录> --check / --sheet / --video --h 720
 python scripts/mix.py <片子目录> --check                   # 声音还是 temp_voice 的配音轨
 ```
 
-- **逐镜生成，不生成整条长视频**：`gen_host.py` 对 `host_shots.json` 里每个她出镜的镜头各生成一段（用这一镜时段切出的配音 + 同一张上传图）；工作流 `minimax_h3_zm_u24`，每段时长必须 **<15 秒**，超了直接报错——在 `film.js` 里把这镜拆成两镜再跑 `--host-shots`。
-- **横竖屏**：按片子的 `index.html` 自动判断（竖屏 `window.STAGE={w:1080,h:1920}` 用 `768p竖`，横屏用 `768p横`），可用 `--orientation` / `--resolution` 覆盖；竖屏帧统一 1080×1920，`kit/vert.js` 会读 `assets/clips/host/meta.json` 按竖屏原片铺满画面区。
+- **逐镜生成**：只处理 `host_shots.json` 里的出镜镜头，每镜使用同一张形象图和对应时段的配音。Vidu S3 云端不设本地时长上限，按音频实际时长提交。只在明确指定 `--provider minimax` 时要求单镜 <15 秒。不要因服务报错自动切换供应商。
+- **表演与画幅**：默认云端使用高表达力表演时间轴。按 [出镜流程](references/presenter.md) 和 [动作指南](references/vidu-s3/s3-avatar-prompt-writing/references/prompt-writing.md) 读取首帧与实际口播，给每个出镜镜头写 `prompt` 数组，每段写清眼神、表情、一个主动作及收势，呼应反问、转折和数据重音。云端使用简短动作指令，不直接粘贴七段式长文。漏写时脚本根据台词和逐字时间自动补全。`--dry-run` 检查每镜动作，避免反复点头、手势出框。使用已安装的官方开源版 `--vidu-local` 时，先读 [官方提示词](references/vidu-s3/s3-avatar-prompt-writing/SKILL.md) 和 [详细指南](references/vidu-s3/s3-avatar-prompt-writing/references/prompt-writing.md)，按每镜首帧、语气和动作设计英文提示词序列，写入这一镜的 `prompt`。详见 [出镜流程](references/presenter.md)。横竖屏从 `index.html` 判断，选择与目标画幅一致的图片，竖屏输出 1080×1920。
 - **帧号对齐**：生成片段抽成 `assets/clips/host/NNNN.jpg`，按 `timeline.json` 的 fps 写全局帧号（没出镜的时段用相邻帧顶住），更新 `counts.json`；已生成的镜头按图片/音频/提示词哈希复用，中断后重跑会续查 `task_id`。
 - 挂墙照片、身后换世界（`swap`）、竖屏 `behind` 需要她的逐帧抠像：生成帧之后再跑 `matte.py` + `matte_clean.py`（或先用不依赖抠像的 `scene:'host'` / `pip` / `window`）。
-- 用到的配置写在项目根目录 `.env`（模板 `.env.example`，不进仓库）：`TOKEN_PLAN_API_KEY`（千问 TTS/生图共用）、`AUTODL_API_KEY`（AutoDL 令牌，原样放 `Authorization` 头）、`AUTODL_WORKFLOW=minimax_h3_zm_u24`。图和音频默认转成 `data:<mime>;base64,...` 放进 `ref_image_0` / `ref_audio_0`（AutoDL 入参支持 URL 或 base64，无需上传接口）；也可以用 `AUTODL_UPLOAD_URL` / `AUTODL_UPLOAD_CMD` 改成公网 URL，或 `AUTODL_IMAGE_URL` 直接给图 URL。
+- 项目根目录 `.env` 内的 `TOKEN_PLAN_API_KEY` 用于配音，`VIDU_API_KEY` 用于 Vidu 云端离线生成。只检查镜头用 `--dry-run`，只读已有视频用 `--offline`。备用 MiniMax 使用 `AUTODL_API_KEY`，详情见 `.env.example`。
 
 ## 这份 skill 是什么
 
@@ -226,7 +226,7 @@ node scripts/render.mjs --dir <片子目录> --video --h 720
 | `sheet.py` | `--stills` 渲出来的单帧拼成联系表：`python sheet.py <单帧目录> <输出.jpg> <列数> <每格宽> t1,t2,…`；和参考片并排对照用 |
 | `cut_img.py` | 把一张图里的人或东西抠成透明 PNG（本机 isnet 模型，不联网）：`python cut_img.py <图> <输出.png> [最长边]`；`vp-person` 的人像、`props` 的道具都用它 |
 | `gen_prop.py` | 生成一张 sticker25d 透明道具：默认用千问 Token Plan `qwen-image-3.0-pro`（Key 读 `.env` 的 `TOKEN_PLAN_API_KEY`；白底生图后自动抠成透明 PNG），`--provider codex` 可退回本机 Codex CLI 生图。`python gen_prop.py <输出目录> <名字> "<东西的描述>" ["<这条片的颜色，英文>"] [--dry-run]` |
-| `gen_host.py` | 数字人：上传一张人物图 + 配音 → 按 `out/host_shots.json` 里她出镜的镜头逐段调 AutoDL `minimax_h3_zm_u24`（横屏 `768p横` / 竖屏 `768p竖`，每段 <15 秒），抽帧写进 `assets/clips/host/` 并更新 `counts.json` / `meta.json`。`python gen_host.py <片子目录> --image <图片> [--dry-run] [--offline] [--redo]`；AutoDL 上传/鉴权配置读 `.env` |
+| `gen_host.py` | 按出镜镜头生成数字人并更新帧、`counts.json` 和 `meta.json`。默认 Vidu S3 云端离线版，`--vidu-local <仓库目录>` 使用官方开源 CLI，`--provider minimax` 使用 AutoDL。 |
 | `pick_accent.py` | 从她的一帧或主图里挑强调色：`python pick_accent.py <图>`，给 `KIT_VPRO.theme({accent})` 用 |
 | `motion_check.py` | 镜头运动自检：画面完全不动的时间、定住次数、镜头在动的时间、前后层、推拉比，和参考片的区间比 |
 | `mix.py` | 配音、原声、音效、配乐（配乐给人声让路）→ -14 LUFS；`--check` 量各段响度。时间线里有 `host` 就把口播原声整条当人声 |
@@ -243,4 +243,4 @@ node scripts/render.mjs --dir <片子目录> --video --h 720
 - 先用 `temp_voice.py` 出临时配音，排出时间线，画面照它做。默认 edge-tts（`zh-CN-YunxiNeural`）；要千问 Token Plan 的 `qwen-audio-3.0-tts-plus` 龙安灵心音色，在 `script.json` 顶层写 `"tts": "qwen"`（或 `"voice": "longanlingxin"` 自动识别），并在项目根目录 `.env` 写 `TOKEN_PLAN_API_KEY=sk-sp-...`（模板见 `.env.example`）。千问配音的逐字时刻用 faster-whisper 对齐（装不上会退成按字数均分并提示）。
 - 文案和画面都定了，再换正式配音（任何 TTS、克隆音色或真人录音都可以）：每句存成 `voice/<id>.final.wav`，跑 `temp_voice.py script.json --asr`。
 - 配音一律：切掉首尾静音、保持原速、句间停顿只由 `gap` 决定。不要事后用 atempo 加速，切掉静音以后再加速会很急促。
-- 项目根目录 `.env`（不进仓库）统一放密钥：`TOKEN_PLAN_API_KEY` 给千问 TTS/生图，`AUTODL_*` 给数字人；模板见 `.env.example`。已经存在的系统环境变量优先。
+- 项目根目录 `.env`（不进仓库）统一放密钥：`TOKEN_PLAN_API_KEY` 给千问 TTS/生图，`VIDU_*` 给 Vidu S3，`AUTODL_*` 给 MiniMax；模板见 `.env.example`。已经存在的系统环境变量优先。

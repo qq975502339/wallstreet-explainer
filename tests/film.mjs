@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {hostShots} from '../scripts/lib/host_shots.mjs';
 import {auditVisual} from '../scripts/lib/visual.mjs';
 import path from 'node:path';
 import os from 'node:os';
@@ -154,6 +155,17 @@ const run=async mode=>{
   const off=await presenter([away,{...moving,until:6}],{autoEnter:false});
   assert.equal(off[1].enter,'cut');
   const room={scene:'host',says:'主持人',until:6};
+  const prompt=[{time_range:[0,3],prompt:'Lower the raised hand.'}];
+  await presenter([{...away,host:'pip',prompt:'Nod.'},{...room,prompt}]);
+  assert.equal(context.KIT_REPORT.shots[0].prompt,'Nod.');
+  assert.equal(JSON.stringify(context.KIT_REPORT.shots[1].prompt),JSON.stringify(prompt));
+  const exported=JSON.parse(JSON.stringify(hostShots([
+    {...context.KIT_REPORT.shots[0],t1:16.25}, {i:1,scene:'number'},
+    {...context.KIT_REPORT.shots[1],i:2,t0:19,t1:22}
+  ])));
+  assert.deepEqual(exported.map(s=>s.id),['shot01','shot03']);
+  assert.equal(exported[0].t1,16.25);
+  assert.deepEqual(exported[1].prompt,prompt);
   for(const enter of ['grow','drop']){
     const shots=await presenter([{...away,host:'pip'},{...room,enter}]);
     assert.equal(shots[1].enter,enter);

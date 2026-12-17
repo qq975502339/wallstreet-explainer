@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""数字人：用户上传一张图片 + 配音 → 按她出镜的镜头逐段调 AutoDL.art 的 minimax_h3_zm_u24 生成 → 抽成 host 帧序列。
+"""数字人：用户上传一张图片 + 配音 → 按她出镜的镜头逐段生成（默认 Vidu S3 离线 API，可选 AutoDL MiniMax） → 抽成 host 帧序列。
 
   python gen_host.py <片子目录> --image <正脸照.png> [--dry-run] [--orientation auto|horizontal|vertical]
-                     [--resolution 768p横/768p竖/...] [--prompt "..."] [--seed 123] [--redo] [--offline]
+                     [--provider vidu|minimax] [--auto-motion] [--resolution 720p|1080p|2K] [--prompt "..."] [--redo] [--offline]
 
 流程：
   1. 写 script.json（顶层 "tts":"qwen"，音色默认 longanlingxin），跑 python scripts/temp_voice.py <片>/script.json
@@ -11,12 +11,17 @@
   3. node scripts/render.mjs --dir <片> --host-shots
      → <片>/out/host_shots.json（只列她出镜的镜头；每镜一段，不生成整条长视频）
   4. python scripts/gen_host.py <片> --image <图>
-     每镜：从时间线切出这一段配音 wav（必须 <15 秒，超了直接报错，请手动拆镜）→ 上传图和音频
-     → 提交 minimax_h3_zm_u24（横屏 768p横 / 竖屏 768p竖）→ 轮询下载 clip.mp4 → 按 timeline 的 fps 抽帧
+     每镜：从时间线切出配音 wav → Vidu S3 离线任务按音频时长生成（仅 MiniMax 要求 <15 秒）
+     → 轮询下载 clip.mp4 → 按 timeline 的 fps 抽帧
      → 按全局帧号写进 assets/clips/host/NNNN.jpg（没出镜的时段用相邻帧顶住），更新 counts.json 和 meta.json。
      已生成的镜头会按图片/音频/提示词哈希复用；中途断了再跑会接着查上次的 task_id。
 
 .env（项目根目录，见 .env.example）：
+  VIDU_API_KEY=...              Vidu 离线生成，国内默认 https://api.vidu.cn
+  VIDU_RESOLUTION=720p          云端可选 720p / 1080p / 2K。--offline 只复用已有视频，不提交任务。
+  --vidu-local <Vidu-S3目录>     已安装官方开源版时，可用 CLI 读取逐镜表演提示词。
+
+  --provider minimax 使用以下配置：
   AUTODL_BASE_URL=https://www.autodl.art
   AUTODL_API_KEY=...            AutoDL 令牌，原样放进请求头 Authorization（不加 Bearer）
   AUTODL_WORKFLOW=minimax_h3_zm_u24
@@ -48,11 +53,13 @@ import urllib.request
 import uuid
 from pathlib import Path
 
+import host_motion
+import vidu_avatar as vidu
 from env_util import load_env
 
 load_env()
 
-MAX_SEG = 15.0
+MINIMAX_MAX_SEG = 15.0
 DEFAULT_PROMPT = (
     '参考图中的同一个人物面对镜头自然说话，口型与参考音频同步，表情自然，有轻微点头和手势，'
     '上半身出镜，机位固定，背景简洁干净，主体清晰，不要字幕、不要水印、不要文字。'
@@ -170,9 +177,11 @@ AUDIO_MIMES = ('audio/mpeg', 'audio/wav', 'audio/flac')
 
 
 def data_uri(path, kind):
-    """把本地图/音频转成 AutoDL 入参支持的 data:<mime>;base64,...（网页输入框的「URL地址/base64文件」也是这个格式）。"""
+    """把本地图/音频转成服务支持的 data:<mime>;base64,...（网页输入框的「URL地址/base64文件」也是这个格式）。"""
     path = Path(path)
-    ctype = (mimetypes.guess_type(path.name)[0] or '').lower()
+    # Windows 等平台的 mimetypes 可能把 .wav 识别为 audio/x-wav。
+    ctype = {'.wav': 'audio/wav', '.mp3': 'audio/mpeg'}.get(path.suffix.lower())
+    ctype = ctype or (mimetypes.guess_type(path.name)[0] or '').lower()
     allowed = IMAGE_MIMES if kind == 'image' else AUDIO_MIMES
     data = path.read_bytes()
     if ctype not in allowed:
@@ -187,7 +196,7 @@ def data_uri(path, kind):
         else:
             raise SystemExit(f'音频格式 {ctype or path.suffix} 不被支持：AutoDL 只收 MP3 / WAV / FLAC')
     if len(data) > 40 * 1024 * 1024:
-        raise SystemExit(f'{path.name} 有 {len(data) / 1048576:.1f}MB，太大了：把图和音频压缩或改用 AUTODL_UPLOAD_CMD 上传成 URL')
+        raise SystemExit(f'{path.name} 有 {len(data) / 1048576:.1f}MB，太大了：请压缩素材')
     return f'data:{ctype};base64,' + base64.b64encode(data).decode('ascii')
 
 
@@ -354,9 +363,9 @@ def poll_result(out_dir, task_id, timeout, interval):
     raise RuntimeError(f'等待超时（{timeout:.0f} 秒）：task_id={task_id}，可以再跑一次接着查')
 
 
-def download(url, dst):
+def download(url, dst, *, open_url=urllib.request.urlopen):
     req = urllib.request.Request(url, headers={'User-Agent': 'wallstreet-explainer'})
-    with urllib.request.urlopen(req, timeout=600) as r, open(dst, 'wb') as f:
+    with open_url(req, timeout=600) as r, open(dst, 'wb') as f:
         shutil.copyfileobj(r, f)
 
 
@@ -408,6 +417,43 @@ def detect_orientation(film):
     return 'horizontal'
 
 
+def vidu_clip(shot, out_dir, image, audio, meta, args):
+    """单独保存 Vidu 的任务进度，提交成功后即使下载中断也不重复计费。"""
+    clip = out_dir / 'clip.mp4'
+    tmp = out_dir / 'clip.part.mp4'
+    pending = out_dir / 'task.json'
+    done = out_dir / 'meta.json'
+    if not args.redo and clip.is_file() and done.is_file() and not pending.exists():
+        if json.loads(done.read_text('utf-8'))['request'] == meta:
+            print(f"{shot['id']}：复用 Vidu 视频")
+            return clip
+    task_id = None
+    if args.vidu_local:
+        vidu.run_cli(args.vidu_local, args.vidu_variant, image, audio, meta['prompt'], shot['dur'], tmp)
+    else:
+        if pending.exists() and not args.redo:
+            prev = json.loads(pending.read_text('utf-8'))
+            if prev['request'] == meta:
+                task_id = prev['task_id']
+                print(f'  续查 Vidu 任务 {task_id}')
+        if not task_id:
+            task_id = vidu.submit(data_uri(image, 'image'), data_uri(audio, 'audio'), meta['resolution'], meta['actions'])
+            print(f'  Vidu task_id={task_id}')
+            draft = out_dir / 'task.tmp'
+            draft.write_text(json.dumps({'task_id': task_id, 'request': meta}), 'utf-8')
+            draft.replace(pending)
+        url = vidu.poll(task_id, args.timeout, args.poll)
+        download(url, tmp, open_url=vidu.open_url)
+    actual = ff_dur(tmp)
+    if not math.isfinite(actual) or actual <= 0 or actual + .15 < shot['dur']:
+        raise RuntimeError(f"视频时长 {actual:.3f}s 不足，预期 {shot['dur']:.3f}s，请检查生成结果")
+    done.unlink(missing_ok=True)
+    tmp.replace(clip)
+    done.write_text(json.dumps({'request': meta, 'task_id': task_id}, ensure_ascii=False, indent=1), 'utf-8')
+    pending.unlink(missing_ok=True)
+    return clip
+
+
 def process_shot(shot, *, film, host_root, voice_track, image_path, image_sha, resolution, orientation,
                  default_prompt, seed, args, upload_cache):
     sid = shot['id']
@@ -415,8 +461,39 @@ def process_shot(shot, *, film, host_root, voice_track, image_path, image_sha, r
     out_dir.mkdir(parents=True, exist_ok=True)
     clip = out_dir / 'clip.mp4'
     audio = out_dir / 'audio.wav'
+    if args.offline:
+        if not clip.is_file():
+            raise SystemExit(f'--offline：缺少 {clip}（请放入已有视频，或去掉 --offline 调接口）')
+        print(f'{sid}：离线使用已有 {clip}')
+        return clip
     slice_audio(voice_track, shot['t0'], shot['dur'], audio)
     prompt = shot.get('prompt') or default_prompt
+    if args.provider == 'vidu':
+        meta = {'provider': vidu.MODEL, 'image_sha': image_sha, 'audio_sha': sha256(audio),
+                'duration': shot['dur'], 'orientation': orientation, 'resolution': resolution}
+        if args.vidu_local:
+            meta.update(variant=args.vidu_variant, prompt=prompt)
+            padded = out_dir / 'padded.wav'
+            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(audio), '-af', 'apad',
+                            '-t', str(vidu.cli_duration(shot['dur'])), str(padded)], check=True)
+            audio = padded
+        else:
+            meta.update(endpoint=vidu.base_url(), actions=shot['actions'])
+            if shot['dur'] < 1 and shot['actions']:
+                padded = out_dir / 'padded.wav'
+                subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(audio), '-af', 'apad',
+                                '-t', '1', str(padded)], check=True)
+                audio = padded
+            # 长 WAV 转单声道 MP3，避免长镜头因 base64 请求过大而被截断。
+            if audio.stat().st_size > 4 * 1024 * 1024:
+                compact = out_dir / 'audio.mp3'
+                subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(audio), '-b:a', '96k',
+                                str(compact)], check=True)
+                audio = compact
+        try:
+            return vidu_clip(shot, out_dir, image_path, audio, meta, args)
+        except (RuntimeError, OSError, ValueError, subprocess.CalledProcessError) as e:
+            raise SystemExit(f'{sid}：Vidu 生成失败：{vidu.safe_message(e)}') from None
     req_meta = {
         'image_sha': image_sha,
         'audio_sha': sha256(audio),
@@ -427,11 +504,6 @@ def process_shot(shot, *, film, host_root, voice_track, image_path, image_sha, r
         'seed': seed,
     }
     meta_path = out_dir / 'meta.json'
-    if args.offline:
-        if not clip.exists():
-            raise SystemExit(f'--offline：缺少 {clip}（自己把这一镜的视频放到这里，或去掉 --offline 调接口）')
-        print(f'{sid}：离线使用已有 {clip}')
-        return clip
     if not args.redo and clip.exists() and meta_path.exists():
         try:
             old = json.loads(meta_path.read_text('utf-8'))
@@ -510,8 +582,12 @@ def main():
     parser.add_argument('--shots', type=Path, default=None, help='默认读 <片>/out/host_shots.json')
     parser.add_argument('--name', default='host', help='host 帧目录名，默认 host')
     parser.add_argument('--orientation', choices=['auto', 'horizontal', 'vertical'], default='auto')
-    parser.add_argument('--resolution', default=None, choices=ALLOWED_RES)
-    parser.add_argument('--prompt', default=DEFAULT_PROMPT)
+    parser.add_argument('--provider', choices=('vidu', 'minimax'), default='vidu')
+    parser.add_argument('--vidu-local', type=Path, help='指定已安装的 Vidu-S3 仓库，改用官方开源 CLI')
+    parser.add_argument('--vidu-variant', choices=('mini', 'pro'), help='仅开源版使用，默认 mini')
+    parser.add_argument('--resolution')
+    parser.add_argument('--prompt', help='默认动作描述，镜头 prompt 优先')
+    parser.add_argument('--auto-motion', action='store_true', help='仅 Vidu 云端：关闭项目的表演编排，由平台自动生成动作')
     parser.add_argument('--seed', type=int, default=None)
     parser.add_argument('--fps', type=float, default=None)
     parser.add_argument('--cx', type=float, default=None, help='竖屏 meta：脸的中心 x（默认画面宽的一半）')
@@ -519,7 +595,7 @@ def main():
     parser.add_argument('--poll', type=float, default=5.0)
     parser.add_argument('--timeout', type=float, default=1800.0)
     parser.add_argument('--redo', action='store_true')
-    parser.add_argument('--offline', action='store_true', help='不调接口：用 host_gen/<镜头>/clip.mp4 已有的视频抽帧')
+    parser.add_argument('--offline', action='store_true', help='只抽取已有视频帧，Vidu 云端缓存位于 host_gen/vidu-s3/<镜头>/clip.mp4')
     parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args()
 
@@ -533,11 +609,34 @@ def main():
     if duration <= 0:
         raise SystemExit('timeline.json 的 duration 不对')
     orientation = detect_orientation(film) if args.orientation == 'auto' else args.orientation
-    resolution = args.resolution or (
-        os.environ.get('AUTODL_RESOLUTION_V' if orientation == 'vertical' else 'AUTODL_RESOLUTION_H') or
-        ('768p竖' if orientation == 'vertical' else '768p横'))
-    if resolution not in ALLOWED_RES:
-        raise SystemExit(f'resolution 只能是 {"/".join(ALLOWED_RES)}，现在是 {resolution}')
+    if args.auto_motion and (args.provider != 'vidu' or args.vidu_local):
+        parser.error('--auto-motion 仅适用于云端 Vidu')
+    if args.vidu_variant and not args.vidu_local:
+        parser.error('--vidu-variant 仅适用于 --vidu-local')
+    if args.provider == 'minimax':
+        if args.vidu_local:
+            parser.error('--vidu-local 与 --provider minimax 不能同时指定')
+        args.prompt = args.prompt or DEFAULT_PROMPT
+        resolution = args.resolution or (
+            os.environ.get('AUTODL_RESOLUTION_V' if orientation == 'vertical' else 'AUTODL_RESOLUTION_H') or
+            ('768p竖' if orientation == 'vertical' else '768p横'))
+        if resolution not in ALLOWED_RES:
+            parser.error(f'MiniMax 分辨率可选 {"/".join(ALLOWED_RES)}')
+        workflow = workflow_name()
+    else:
+        if args.seed is not None:
+            parser.error('--seed 仅适用于 MiniMax')
+        if args.vidu_local:
+            args.vidu_variant = args.vidu_variant or 'mini'
+            if args.resolution:
+                parser.error('开源版由官方 CLI 决定分辨率')
+            resolution = 'auto'
+            workflow = f'{vidu.MODEL}-local-{args.vidu_variant}'
+        else:
+            resolution = args.resolution or os.environ.get('VIDU_RESOLUTION') or '720p'
+            if resolution not in vidu.RESOLUTIONS:
+                parser.error(f'Vidu 分辨率可选 {"/".join(vidu.RESOLUTIONS)}')
+            workflow = vidu.MODEL
     image = args.image.resolve()
     if not image.exists():
         raise SystemExit(f'找不到上传的图片：{image}')
@@ -550,25 +649,46 @@ def main():
         print('host_shots.json 里没有她出镜的镜头：不用生成数字人')
         return
     shots = []
+    ids = set()
     for i, s in enumerate(raw_shots):
         sid = str(s.get('id') or f'shot{i + 1:02d}')
         sid = re.sub(r'[^\w.-]+', '_', sid)
+        if sid in ('.', '..') or sid.casefold() in ids:
+            raise SystemExit(f'镜头 ID 非法或重复：{sid}')
+        ids.add(sid.casefold())
         t0 = max(0.0, float(s.get('t0', s.get('start', 0))))
         t1 = min(duration, float(s.get('t1', s.get('end', 0))))
         if t1 <= t0:
             raise SystemExit(f'镜头 {sid} 的时间不对：{t0:.2f}–{t1:.2f}')
         dur = t1 - t0
-        if dur >= MAX_SEG - 1e-6:
+        prompt = s.get('prompt') if s.get('prompt') is not None else args.prompt
+        if not args.offline:
+            if args.vidu_local:
+                try:
+                    vidu.cli_prompt(prompt, dur)
+                except ValueError as e:
+                    raise SystemExit(f'{sid}：{e}')
+            elif args.auto_motion and prompt is not None:
+                raise SystemExit(f'{sid}：--auto-motion 与指定 prompt 不能同时使用')
+            elif args.provider == 'minimax' and not isinstance(prompt, str):
+                raise SystemExit(f'{sid}：MiniMax 只接受文本提示词')
+        if not args.offline and args.provider == 'minimax' and dur >= MINIMAX_MAX_SEG - 1e-6:
             raise SystemExit(
                 f'镜头 {sid}（{t0:.2f}–{t1:.2f} 秒）长 {dur:.2f} 秒：每段必须 <15 秒。'
                 f'把这镜拆成两镜（在 film.js 中间加一个 until，把镜头分开）再跑 render.mjs --host-shots')
         shots.append({'id': sid, 'scene': s.get('scene', ''), 't0': t0, 't1': t1, 'dur': dur,
-                      'host': s.get('host', ''), 'prompt': s.get('prompt'), 'says': s.get('says', '')})
+                      'host': s.get('host', ''), 'prompt': prompt, 'says': s.get('says') or ''})
     shots.sort(key=lambda x: x['t0'])
     for a, b in zip(shots, shots[1:]):
         if b['t0'] < a['t1'] - 1e-3:
             raise SystemExit(f'出镜镜头重叠了：{a["id"]} 到 {a["t1"]:.2f} 秒，{b["id"]} 从 {b["t0"]:.2f} 秒开始')
-    for s in shots:
+    for index, s in enumerate(shots):
+        if args.provider == 'vidu' and not args.vidu_local and not args.offline:
+            try:
+                s['actions'] = [] if args.auto_motion else host_motion.plan(
+                    s, timeline.get('beats') or [], index, s['prompt'])
+            except ValueError as e:
+                raise SystemExit(f"{s['id']}：{e}") from None
         s['g0'] = max(1, int(math.ceil(s['t0'] * fps - 1e-9)) + 1)
         s['g1'] = max(s['g0'], int(math.ceil(s['t1'] * fps - 1e-9)))
     total = int(math.ceil(duration * fps))
@@ -576,23 +696,40 @@ def main():
     cx = args.cx if args.cx is not None else width / 2
     face_y = args.face_y if args.face_y is not None else round(height * 0.31)
 
-    print(f'片子：{film}')
+    print(f'片子：{film}  数字人：{workflow}')
     print(f'方向：{orientation}（{width}×{height}） 分辨率档：{resolution}  fps：{fps}  总帧数：{total}')
     print(f'她出镜的镜头：{len(shots)} 个（逐镜生成，不生成整条视频）')
+    if args.provider == 'vidu' and not args.vidu_local and not args.offline:
+        print('动作：平台自动生成' if args.auto_motion else '动作：按镜头提交表演时间轴（--dry-run 预览）')
     for s in shots:
-        print(f'  {s["id"]:<8} {s["t0"]:6.2f}–{s["t1"]:6.2f}  {s["dur"]:5.2f}s  {s["host"]:<8} {s["says"][:26]}')
+        print(f'  {s["id"]:<8} {s["t0"]:6.2f}–{s["t1"]:6.2f}  {s["dur"]:5.2f}s  {str(s["host"]):<8} {s["says"][:26]}')
+        if args.dry_run:
+            for action in s.get('actions', []):
+                a, b = action['time_range']
+                print(f"    {a}–{b}s  {action['text']}")
     if args.dry_run:
-        missing = [b['wav'] for b in timeline.get('beats', []) if not (film / b['wav']).exists()]
+        missing = [b.get('wav') or b.get('id', '?') for b in timeline.get('beats', [])
+                   if not b.get('wav') or not (film / b['wav']).is_file()]
         if missing:
             print(f'提示：缺 {len(missing)} 个配音文件（先跑 temp_voice.py）：{missing[:3]}')
         print('（--dry-run：没有上传、没有调接口、没有写帧）')
         return
 
     host_root = film / 'host_gen'
+    if args.provider == 'vidu':
+        host_root /= workflow
+        if not args.offline:
+            if args.vidu_local:
+                if not (args.vidu_local / 'scripts/run_avatar.sh').is_file():
+                    parser.error('--vidu-local 需指向含 scripts/run_avatar.sh 的 Vidu-S3 目录')
+            else:
+                vidu.api_key()
+                vidu.base_url()
     host_root.mkdir(parents=True, exist_ok=True)
     voice_track = host_root / 'voice_track.wav'
-    print('合成配音轨…')
-    build_voice_track(film, timeline, voice_track)
+    if not args.offline:
+        print('合成配音轨…')
+        build_voice_track(film, timeline, voice_track)
     image_sha = sha256(image)
     upload_cache = {}
     clips = {}
@@ -607,12 +744,10 @@ def main():
     for old in out_dir.glob('*.jpg'):
         old.unlink()
     placement = {}
-    all_shot_frames = {}
     for s in shots:
         clip = clips[s['id']]
         frames_dir = host_root / s['id'] / 'frames'
         frames = extract_clip_frames(clip, frames_dir, fps, width, height)
-        all_shot_frames[s['id']] = frames
         need = s['g1'] - s['g0'] + 1
         if len(frames) < need:
             print(f'  提示：{s["id"]} 生成视频只抽到 {len(frames)} 帧，需要 {need} 帧，后面用最后一帧顶住')
@@ -627,7 +762,7 @@ def main():
         link_or_copy(last, out_dir / f'{g:04d}.jpg')
     meta_out = {
         'w': width, 'h': height, 'cx': cx, 'faceY': face_y, 'orientation': orientation,
-        'workflow': workflow_name(), 'shots': [
+        'workflow': workflow, 'shots': [
             {'id': s['id'], 't0': round(s['t0'], 3), 't1': round(s['t1'], 3), 'host': s['host']} for s in shots],
     }
     (out_dir / 'meta.json').write_text(json.dumps(meta_out, ensure_ascii=False, indent=1), 'utf-8')

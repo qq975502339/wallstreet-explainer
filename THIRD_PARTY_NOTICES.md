@@ -23,3 +23,14 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Vidu S3
+
+This product is based on Vidu S3.
+
+The unmodified Avatar prompt-writing instructions, detailed guide and example
+timeline in [references/vidu-s3](references/vidu-s3/) come from
+[shengshu-ai/Vidu-S3 at c03189aa](https://github.com/shengshu-ai/Vidu-S3/tree/c03189aacaf4aed85d3cb26ef35ddae150c3086f).
+They are subject to the [Vidu S3 Community Model License Agreement](references/vidu-s3/LICENSE)
+and its use and redistribution conditions. See the upstream
+[third-party notices](references/vidu-s3/THIRD_PARTY_NOTICES.md).

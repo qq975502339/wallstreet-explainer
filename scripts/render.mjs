@@ -18,6 +18,7 @@ import {spawn, spawnSync} from 'node:child_process'; import {once} from 'node:ev
 import {createRequire} from 'node:module'; import fsSync from 'node:fs'; import {fileURLToPath} from 'node:url';
 import {chunks,fingerprint,countFrames} from './lib/chunks.mjs';
 import {review} from './lib/review.mjs';
+import {hostShots} from './lib/host_shots.mjs';
 import {auditVisual} from './lib/visual.mjs';
 import {stub} from './timeline_stub.mjs';
 
@@ -156,13 +157,13 @@ if (has('--host-shots')) {
   const realErrs = errs.filter(e => !/assets\/(clips|cut)\/[^/]+\/\d+\.(jpg|png)/.test(e));
   if (realErrs.length) console.log('页面报错（先修）：\n- ' + [...new Set(realErrs)].slice(0, 8).join('\n- '));
   if (!r) { console.log('页面里没有镜头表：film.js 没用 K.film'); process.exit(1); }
-  const shots = r.shots.filter(s => s.host).map(s => ({i: s.i, id: `shot${String(s.i + 1).padStart(2, '0')}`, scene: s.scene, t0: s.t0, t1: s.t1, host: s.host, says: s.says ?? ''}));
+  const shots = hostShots(r.shots);
   fsSync.writeFileSync(path.join(out, 'host_shots.json'), JSON.stringify({shots}, null, 1));
   if (!shots.length) console.log('镜头表里没有她出镜的镜头（scene:host / host:pip|window / v-host / 带 host 的组件）：不用生成数字人');
   else {
     console.log('镜  时间            时长   样子      says');
     for (const s of shots) console.log(`${String(s.i + 1).padStart(2)}  ${s.t0.toFixed(1).padStart(5)}–${s.t1.toFixed(1).padEnd(6)} ${(s.t1 - s.t0).toFixed(1).padStart(4)}s  ${String(s.host).padEnd(8)} ${s.says}`);
-    console.log(`\n${shots.length} 镜 → ${path.join(out, 'host_shots.json')}（每镜一段，单镜必须 <15 秒）`);
+    console.log(`\n${shots.length} 镜 → ${path.join(out, 'host_shots.json')}（每镜一段，默认 Vidu S3 按配音时长生成，只有 MiniMax 要求 <15 秒）`);
   }
   process.exit(realErrs.length ? 2 : 0);
 }

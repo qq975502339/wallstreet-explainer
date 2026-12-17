@@ -68,11 +68,46 @@
 
 1. `script.json` 用 `"tts": "qwen"` 跑 `temp_voice.py` 出配音 + `timeline.json`（没有 `timeline.host`，声音就用这些 TTS wav）。
 2. 正常写 `film.js`：她出镜的镜头写 `scene:'host'` / `host:'pip'|'window'`（竖屏 `v-host` / 带 `host` 的 `vpro` 组件）。
-3. `node scripts/render.mjs --dir <片> --host-shots` 导出 `out/host_shots.json`（只列她出镜的镜头）。**单镜必须 <15 秒**：超了 `gen_host.py` 直接报错，在 `film.js` 里加 `until` 把这镜拆成两镜再导出。
-4. `python scripts/gen_host.py <片> --image <图> [--dry-run]`：每镜切出该时段的配音 wav，上传图片和音频，调 AutoDL `minimax_h3_zm_u24`（横屏 `768p横` / 竖屏 `768p竖`，按片子横竖自动选，可用 `--orientation`/`--resolution` 覆盖），下载视频后按时间线 fps 抽帧，写进 `assets/clips/host/` 的全局帧号（没出镜的时段用相邻帧顶住），同时更新 `counts.json` 和 `meta.json`。
+3. 老片先运行 `node scripts/new_film.mjs <片> --sync` 更新模板库。`node scripts/render.mjs --dir <片> --host-shots` 导出 `out/host_shots.json`，只列出镜镜头，保留每镜的 `prompt`。
+4. `python scripts/gen_host.py <片> --image <图> --dry-run` 先检查镜头。去掉 `--dry-run` 后，默认使用 Vidu S3 云端离线 API。脚本按每镜起止时间切出配音，逐镜上传同一张形象图和该镜配音，轮询并下载 MP4，按全局帧号抽到 `assets/clips/host/`，补齐空档并更新 `counts.json` 和 `meta.json`。
 5. 之后照常 `--check / --sheet / --video`、`mix.py`。声音用 TTS 轨（不要用生成视频自带的音轨）。竖屏帧是 1080×1920，`kit/vert.js` 会读 `meta.json` 按竖屏原片铺满画面区；脸的位置可用 `--cx` / `--face-y` 调。
 6. 挂墙照片、`swap` 换世界、竖屏 `behind` 需要她的逐帧抠像：生成帧后再跑 `matte.py` + `matte_clean.py`；只用 `host` / `pip` / `window` / `v-host` 不需要。
-7. AutoDL 配置放项目根目录 `.env`（`AUTODL_BASE_URL`、`AUTODL_API_KEY`、`AUTODL_WORKFLOW=minimax_h3_zm_u24`），模板见 `.env.example`。`gen_host.py` 按官方文档把令牌原样放进 `Authorization` 头，图和音频默认转成 base64 data URI 直接提交（不需要上传接口）；要改用公网 URL 时可配 `AUTODL_UPLOAD_URL` / `AUTODL_UPLOAD_CMD`，或 `AUTODL_IMAGE_URL`，地址可用 `AUTODL_SUBMIT_URL` / `AUTODL_RESULT_URL` 覆盖。同一镜头参数没变会复用已有 `host_gen/<镜头>/clip.mp4`，中途断了重跑会续查 `task_id`；`--offline` 只用已有 clip 抽帧。
+7. 同一镜头输入不变就复用本地视频，云端任务中断后原命令重跑会续查 `task_id`。`--redo` 会重新生成，云端可能再次扣费。`--offline` 仅从选定路线的已有 `clip.mp4` 抽帧，不能用它发起新任务。
+
+### Vidu S3 云端离线生成（默认）
+
+- 在根目录 `.env` 设置 `VIDU_API_KEY`，默认国内站。海外站可将 `VIDU_BASE_URL` 设为 `https://api.vidu.com`，使用对应地区的密钥。需要避开本机失效代理时可设 `VIDU_DIRECT=1`，仅影响 Vidu 请求和下载。
+- 每镜调用一次 [离线创建任务](https://platform.vidu.cn/vidu-stream/doc/s3-avatar/async/steps/create)，明确使用 `model=vidu-s3`。单镜时长由上传的配音决定，程序不限制 15 秒，不传 `duration`。服务端仍会校验音频与请求体大小。长 WAV 自动压缩为 MP3，成片混音仍用原始配音。
+- 默认 `720p`，可通过 `--resolution 1080p` 或 `--resolution 2K` 覆盖。用与成片比例相符的半身照，尽量让双手入画。结果缓存在 `host_gen/vidu-s3/<镜头>/clip.mp4`。
+- 默认同时发送配音和动作时间轴。S3 创建文档未列出 `timeline`，同端点的 [动作参数](https://platform.vidu.cn/vidu-stream/doc/s2-avatar/async/parameters) 给出了格式。已验证 S3 请求会校验该字段，具体动作效果以出片为准。如果服务端报错，不会偷偷删掉动作重试。需要纯音频驱动时移除镜头提示词并加 `--auto-motion`。
+
+### 云端高表达力表演
+
+为每次出镜独立设计动作。看首帧确认手部是否入画，按真实配音节奏写 `film.js`。小窗优先使用眉眼、头部变化。保持人物身份、背景和机位稳定，动作收回后再接下一段。例如一段 9 秒的口播可以这样写镜头字段。
+
+```js
+prompt: [
+  {time_range:[0,3], prompt:'眉梢微抬，身体略前倾，带着疑问看向镜头。'},
+  {time_range:[3,6], prompt:'头部回正，读到降息时掌心向下压一次，随后放松。'},
+  {time_range:[6,9], prompt:'在反转处稍停，掌心翻向上方，眼神带一点意外，收手。'}
+]
+```
+
+- 动作时间从本镜 0 秒起算，建议使用整秒，不能重叠或越过本镜结尾。每份动作表对应一个视频任务。也可以给这一镜写一个字符串。优先级为镜头 `prompt`、命令行 `--prompt`、脚本自动编排。
+- 未指定提示词时，脚本优先读逐字时间和换句位置，通常每 3–5 秒安排一次动作，按疑问、转折、涨跌、比较、风险、结论等选择表情和手势。最后不足一秒的尾音留给动作自然收尾。短于一秒的出镜镜头补静音至 1 秒，最终只抽取原有时段。
+- 更新配音后重新导出 `--host-shots`，运行 `--dry-run` 检查动作与台词。正式请求把动作编码为 `timeline` 字符串，缓存元数据中的 `actions` 可回看实际发送内容。修改某镜动作只会使对应请求缓存失效。
+
+### Vidu S3 官方开源版（需要精确编排表演时）
+
+在已装好官方推理环境的 Linux GPU 机器上，使用 `python scripts/gen_host.py <片> --image <图> --vidu-local /path/to/Vidu-S3`。脚本在该仓库调用 `scripts/run_avatar.sh`，默认 `mini`，可加 `--vidu-variant pro`。不需要云端 Key。本项目只附提示词资料，推理环境及模型需另备。
+
+1. 按 [提示词规则](vidu-s3/s3-avatar-prompt-writing/SKILL.md)、[写作指南](vidu-s3/s3-avatar-prompt-writing/references/prompt-writing.md) 和 [官方时间轴样例](vidu-s3/avatar_example_prompt.json) 生成本镜专属的七段式英文描述。以本镜 0 秒为起点，结合配音重音、视线、手势和上一镜的结束姿态设计表演。不要把说明文件或示例中的人物照抄进新镜头。
+2. 将 `[{time_range:[0,4],prompt:第一段英文描述},{time_range:[4,8],prompt:第二段英文描述}]` 这样的数组赋给 `film.js` 里出镜镜头的 `prompt`，也可用单个英文字符串。时间轴连续覆盖整镜，复用场景时为每次出镜独立编排。重新导出 `--host-shots`。这仅在一个镜头内部划分动作，同一镜仍只生成一个视频。
+3. 官方 CLI 要求至少 1 秒、按 0.5 秒递增。比如 7.8 秒的镜头，提示词覆盖到 8 秒，程序用静音补尾，最终只取原镜头范围内的帧。缓存目录为 `host_gen/vidu-s3-local-<版本>/<镜头>/`，保存实际送入 CLI 的提示词和视频。
+
+### AutoDL MiniMax（可选）
+
+加 `--provider minimax` 使用原 `minimax_h3_zm_u24` 工作流，每镜必须 <15 秒，过长时在 `film.js` 用 `until` 拆镜。默认横屏 `768p横`、竖屏 `768p竖`，可用 `--orientation`、`--resolution` 覆盖。配置 `AUTODL_BASE_URL`、`AUTODL_API_KEY` 和 `AUTODL_WORKFLOW`。默认上传 base64，也可配 `AUTODL_UPLOAD_URL`、`AUTODL_UPLOAD_CMD` 或 `AUTODL_IMAGE_URL`，提交和查询地址可用 `AUTODL_SUBMIT_URL`、`AUTODL_RESULT_URL` 覆盖。原缓存仍在 `host_gen/<镜头>/clip.mp4`。
 
 ## 声音
 

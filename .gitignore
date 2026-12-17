@@ -11,6 +11,7 @@ credentials.json
 # 做片时的产物
 out/
 voice/
+host_gen/
 sheets/
 *.mp4
 *.webm
