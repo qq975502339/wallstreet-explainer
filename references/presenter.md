@@ -68,11 +68,13 @@
 
 1. `script.json` 用 `"tts": "qwen"` 跑 `temp_voice.py` 出配音 + `timeline.json`（没有 `timeline.host`，声音就用这些 TTS wav）。
 2. 正常写 `film.js`：她出镜的镜头写 `scene:'host'` / `host:'pip'|'window'`（竖屏 `v-host` / 带 `host` 的 `vpro` 组件）。
-3. 老片先运行 `node scripts/new_film.mjs <片> --sync` 更新模板库。`node scripts/render.mjs --dir <片> --host-shots` 导出 `out/host_shots.json`，只列出镜镜头，保留每镜的 `prompt`。
+3. 老片先运行 `node scripts/new_film.mjs <片> --sync` 更新模板库。`node scripts/render.mjs --dir <片> --host-shots` 导出 `out/host_shots.json`，只列出镜镜头，保留每镜的 `prompt`。文案、时间线、镜头或设计表导出数据变化后要重新导出清单。旧片首次使用新版脚本也要重新导出。显式传入 `--shots` 的手写清单可以没有输入哈希，此时需自行核对时间段。
 4. `python scripts/gen_host.py <片> --image <图> --dry-run` 先检查镜头。去掉 `--dry-run` 后，默认使用 Vidu S3 云端离线 API。脚本按每镜起止时间切出配音，逐镜上传同一张形象图和该镜配音，轮询并下载 MP4，按全局帧号抽到 `assets/clips/host/`，补齐空档并更新 `counts.json` 和 `meta.json`。
 5. 之后照常 `--check / --sheet / --video`、`mix.py`。声音用 TTS 轨（不要用生成视频自带的音轨）。竖屏帧是 1080×1920，`kit/vert.js` 会读 `meta.json` 按竖屏原片铺满画面区；脸的位置可用 `--cx` / `--face-y` 调。
 6. 挂墙照片、`swap` 换世界、竖屏 `behind` 需要她的逐帧抠像：生成帧后再跑 `matte.py` + `matte_clean.py`；只用 `host` / `pip` / `window` / `v-host` 不需要。
-7. 同一镜头输入不变就复用本地视频，云端任务中断后原命令重跑会续查 `task_id`。`--redo` 会重新生成，云端可能再次扣费。`--offline` 仅从选定路线的已有 `clip.mp4` 抽帧，不能用它发起新任务。
+7. 同一镜头输入不变就复用本地视频，云端任务中断后原命令重跑会续查 `task_id`。平台明确返回失败，或返回的视频可解码但时长不足时，重跑原命令可以重试该镜头，新的生成请求可能产生费用。`--redo` 会强制重做清单中所有镜头，云端可能再次扣费。`--offline` 仅从选定路线的已有 `clip.mp4` 抽帧，不能用它发起新任务。
+8. 可以先用 `--offline --dry-run` 校验本地片段。保留生成时的形象图和参数，脚本会检查未完成任务、时间线、动作和配音切片。旧版缓存若缺少来源记录，会用原始分句在临时目录重建配音轨做比对，全程不请求生成服务。外部手工提供的 `clip.mp4` 没有生成记录和配音切片时，明确使用 `--offline --import-clips`，手动核对口型。该选项无法跳过已有任务或缓存的校验。
+9. `--name` 只写单个目录名。脚本先校验视频轨道和抽帧结果，再替换数字人帧目录。已有目录包含其他素材时，请换一个名字并同步更新主持人配置。
 
 ### Vidu S3 云端离线生成（默认）
 
@@ -107,7 +109,7 @@ prompt: [
 
 ### AutoDL MiniMax（可选）
 
-加 `--provider minimax` 使用原 `minimax_h3_zm_u24` 工作流，每镜必须 <15 秒，过长时在 `film.js` 用 `until` 拆镜。默认横屏 `768p横`、竖屏 `768p竖`，可用 `--orientation`、`--resolution` 覆盖。配置 `AUTODL_BASE_URL`、`AUTODL_API_KEY` 和 `AUTODL_WORKFLOW`。默认上传 base64，也可配 `AUTODL_UPLOAD_URL`、`AUTODL_UPLOAD_CMD` 或 `AUTODL_IMAGE_URL`，提交和查询地址可用 `AUTODL_SUBMIT_URL`、`AUTODL_RESULT_URL` 覆盖。原缓存仍在 `host_gen/<镜头>/clip.mp4`。
+加 `--provider minimax` 使用原 `minimax_h3_zm_u24` 工作流，每镜必须 <15 秒，过长时在 `film.js` 用 `until` 拆镜。默认横屏 `768p横`、竖屏 `768p竖`，可用 `--orientation`、`--resolution` 覆盖。配置 `AUTODL_BASE_URL`、`AUTODL_API_KEY` 和 `AUTODL_WORKFLOW`。默认上传 base64，也可配 `AUTODL_UPLOAD_URL`、`AUTODL_UPLOAD_CMD` 或 `AUTODL_IMAGE_URL`，提交和查询地址可用 `AUTODL_SUBMIT_URL`、`AUTODL_RESULT_URL` 覆盖。缓存仍在 `host_gen/<镜头>/clip.mp4`。上传接口默认不带模型令牌，需独立鉴权时填写 `AUTODL_UPLOAD_AUTHORIZATION`。工作流、提交或查询地址、远程图片地址变化会使相应缓存失效。同一远程地址下替换了图片内容时请使用 `--redo`。明确失败的任务在下次运行时重新提交，断网或等待超时则续查。旧版缓存缺少来源信息，首次在线运行可能重新生成。确认旧片段可用时可用 `--offline` 只抽帧。
 
 ## 声音
 

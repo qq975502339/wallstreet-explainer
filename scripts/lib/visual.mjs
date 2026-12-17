@@ -74,7 +74,7 @@ export function auditVisual(dir,shots){
       if(db?.[id]?.status!=='verified'||!db[id].source||!db[id].date)warnings.push(id+' 缺少已核实的事实记录');
       if(!actual.has(id))warnings.push(id+' 在设计表中列出，但镜头未引用');
     }
-    for(const id of actual)if(!ids.includes(id))warnings.push(id+' 在镜头中使用，但未列入设计表');
   }
+  for(const id of actual)if(!ids.includes(id))warnings.push(id+' 在镜头中使用，但未列入设计表');
   return {data,used,ids,warnings};
 }

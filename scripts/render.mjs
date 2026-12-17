@@ -18,7 +18,8 @@ import {spawn, spawnSync} from 'node:child_process'; import {once} from 'node:ev
 import {createRequire} from 'node:module'; import fsSync from 'node:fs'; import {fileURLToPath} from 'node:url';
 import {chunks,fingerprint,countFrames} from './lib/chunks.mjs';
 import {review} from './lib/review.mjs';
-import {hostShots} from './lib/host_shots.mjs';
+import {createHash} from 'node:crypto';
+import {hostShots,hostInputs} from './lib/host_shots.mjs';
 import {auditVisual} from './lib/visual.mjs';
 import {stub} from './timeline_stub.mjs';
 
@@ -66,7 +67,6 @@ function loadPlaywright() {
   }
   throw new Error('找不到 playwright：npm i playwright，或在 scripts/local.json 写 playwright_from 指向装了它的 package.json');
 }
-const {chromium} = loadPlaywright();
 let LOCAL = {}; try { LOCAL = JSON.parse(fsSync.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'local.json'), 'utf8')); } catch {}
 const FF = process.env.FFMPEG ?? LOCAL.ffmpeg ?? 'ffmpeg';
 const here = path.resolve(arg('--dir') ?? '.'), PAGE = arg('--page') ?? 'index.html';
@@ -74,17 +74,23 @@ const here = path.resolve(arg('--dir') ?? '.'), PAGE = arg('--page') ?? 'index.h
 let SW = 1920, SH = 1080; try { const m = fsSync.readFileSync(path.join(here, PAGE), 'utf8').match(/STAGE\s*=\s*\{\s*w\s*:\s*(\d+)\s*,\s*h\s*:\s*(\d+)/); if (m) { SW = +m[1]; SH = +m[2]; } } catch {}
 const VERT = SH > SW, H = Number(arg('--h') ?? 720), VW = VERT ? H : Math.round(H * SW / SH / 2) * 2, VH = VERT ? Math.round(H * SH / SW / 2) * 2 : H, out = arg('--out') ? path.resolve(arg('--out')) : path.join(here, 'out');
 await fs.mkdir(out, {recursive: true});
+const inputs=has('--host-shots')?hostInputs(here,PAGE):null;
 const T = JSON.parse(await fs.readFile(path.join(here, 'timeline.json'), 'utf8'));
 // 文案和时间线对不对得上：script.json 改过、timeline.json 没重算时，后面报的"句子里找不到某个词"全是误导（报的是旧句子），先在这里拦住
 const TS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'timeline_stub.mjs');
 function staleTimeline() {
   const sp = path.join(here, 'script.json'); if (!fsSync.existsSync(sp)) return null;
-  let S; try { S = JSON.parse(fsSync.readFileSync(sp, 'utf8')); } catch (e) { return {err: true, msg: `script.json 不是合法的 JSON（${e.message}）：逗号、引号、括号对一下`}; }
+  const bytes=fsSync.readFileSync(sp);
+  if (T.script_sha256 && createHash('sha256').update(bytes).digest('hex')!==T.script_sha256)
+    return {err:true,msg:'script.json 与生成配音时的版本不同，请先重跑 temp_voice.py，再导出出镜清单'};
+  let S; try { S = JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/,'')); } catch (e) { return {err: true, msg: `script.json 不是合法的 JSON（${e.message}）：逗号、引号、括号对一下`}; }
   if (T.stub) {
     let E; try { E = stub(S); } catch (e) { return {err: true, msg: e.message}; }
-    const sig = t => JSON.stringify([t.pre, t.title, t.beats.map(b => [b.id, b.text, b.start, b.end]), (t.inserts ?? []).map(i => [i.id, i.start, i.end])]);
+    const sig = t => JSON.stringify([t.pre, t.title, t.duration, t.beats.map(b => [b.id, b.text, b.say??b.text, b.start, b.end]), (t.inserts ?? []).map(i => [i.id, i.start, i.end])]);
     if (sig(E) !== sig(T)) return {err: true, msg: `script.json 改过了，timeline.json 还是按旧文案估的：先重跑 node "${TS}" "${sp}"，再查（每改一次 script.json 都要重跑）`};
   } else {
+    if (has('--host-shots') && !T.script_sha256 && !T.host && T.beats.some(b=>b.timing || /^voice\/.*\.wav$/.test(b.wav)))
+      return {err:true,msg:'旧配音时间线缺少文案校验信息，请先重跑 temp_voice.py，未变的配音会复用'};
     const a = (S.lines ?? []).map(l => `${l.id}|${l.text}|${l.bite ? 1 : 0}`).join('\n') + `|${S.title?.after ?? ''}`;
     const b = T.beats.map(x => `${x.id}|${x.text}|${(T.inserts ?? []).some(i => i.after === x.id) ? 1 : 0}`).join('\n') + `|${T.title ? (S.title?.after ?? '') : ''}`;
     if (a !== b) return {err: false, msg: 'script.json 的文案（句子、原声插段、片名位置）和配音出的时间线（timeline.json）对不上：改了文案就要重新配音、重出时间线（temp_voice.py，或豆包配音后再对齐）'};
@@ -93,7 +99,8 @@ function staleTimeline() {
 }
 const STALE = arg('--worker') ? null : staleTimeline();
 if (STALE) console.log((STALE.err ? '时间线要先重算：' : '注意：') + STALE.msg);
-if (STALE?.err && has('--check')) process.exit(2);
+if ((STALE?.err && has('--check')) || (STALE && has('--host-shots'))) process.exit(2);
+const {chromium} = loadPlaywright();
 const mime = {'.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.TTF': 'font/ttf', '.otf': 'font/otf', '.woff2': 'font/woff2'};
 const worker = arg('--worker');
@@ -157,15 +164,20 @@ if (has('--host-shots')) {
   const realErrs = errs.filter(e => !/assets\/(clips|cut)\/[^/]+\/\d+\.(jpg|png)/.test(e));
   if (realErrs.length) console.log('页面报错（先修）：\n- ' + [...new Set(realErrs)].slice(0, 8).join('\n- '));
   if (!r) { console.log('页面里没有镜头表：film.js 没用 K.film'); process.exit(1); }
+  if (realErrs.length) process.exit(2);
+  if (JSON.stringify(inputs)!==JSON.stringify(hostInputs(here,PAGE))) {
+    console.error('导出期间片子输入已更改，请重新运行 --host-shots');
+    process.exit(2);
+  }
   const shots = hostShots(r.shots);
-  fsSync.writeFileSync(path.join(out, 'host_shots.json'), JSON.stringify({shots}, null, 1));
+  fsSync.writeFileSync(path.join(out, 'host_shots.json'), JSON.stringify({inputs,shots}, null, 1));
   if (!shots.length) console.log('镜头表里没有她出镜的镜头（scene:host / host:pip|window / v-host / 带 host 的组件）：不用生成数字人');
   else {
     console.log('镜  时间            时长   样子      says');
     for (const s of shots) console.log(`${String(s.i + 1).padStart(2)}  ${s.t0.toFixed(1).padStart(5)}–${s.t1.toFixed(1).padEnd(6)} ${(s.t1 - s.t0).toFixed(1).padStart(4)}s  ${String(s.host).padEnd(8)} ${s.says}`);
     console.log(`\n${shots.length} 镜 → ${path.join(out, 'host_shots.json')}（每镜一段，默认 Vidu S3 按配音时长生成，只有 MiniMax 要求 <15 秒）`);
   }
-  process.exit(realErrs.length ? 2 : 0);
+  process.exit(0);
 }
 // ---------- 模板档：每一镜开头、中间、末尾三帧拼一张图 ----------
 if (has('--sheet')) {

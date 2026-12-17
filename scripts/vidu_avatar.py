@@ -75,6 +75,10 @@ def submit(image, audio, resolution, actions):
     return task_id
 
 
+class TaskFailed(RuntimeError):
+    """平台已明确终止任务，原任务编号不能再续查。"""
+
+
 def poll(task_id, timeout, interval):
     deadline = time.monotonic() + timeout
     delay = max(2, min(interval, 30))
@@ -97,7 +101,7 @@ def poll(task_id, timeout, interval):
                 raise RuntimeError('Vidu 任务已完成，但没有可下载的视频地址')
             if state == 'failed':
                 msg = safe_message(f"{result.get('err_code', '')} {result.get('err_msg', '')}")
-                raise RuntimeError(f'Vidu 任务失败：{msg}。处理后用 --redo 重新提交')
+                raise TaskFailed(f'Vidu 任务失败：{msg}。处理后重跑原命令即可重试失败镜头')
             if state not in ('created', 'queueing', 'processing'):
                 raise RuntimeError('Vidu 返回未知任务状态，已保留任务编号')
         time.sleep(min(delay, max(0, deadline - time.monotonic())))

@@ -4,7 +4,7 @@
 配音一律：切首尾静音、原速（不用 atempo 事后加速——切掉静音后再加速会很急促）。句间停顿只由 gap 决定。
 默认用 edge-tts 出临时配音，它自带逐词时间，不用识别就能给每个字一个时刻。
 也可以换千问 Token Plan 的 qwen-audio-3.0-tts-plus（龙安灵心音色）：script.json 顶层写 "tts": "qwen"（或 voice 写 longanlingxin 自动识别），
-Key 放在项目根目录 .env 的 TOKEN_PLAN_API_KEY。千问返回整段音频，逐字时刻用 faster-whisper 对齐。
+Key 放在项目根目录 .env 的 TOKEN_PLAN_API_KEY。龙安灵心优先用千问流式字级时间戳，缺失时使用 faster-whisper 或有声区间估时。
 有正式配音（任何 TTS、克隆音色或真人录音，存成 voice/<id>.final.wav）时自动换上，并用 --asr 重新逐字对齐。
 
 script.json 例：
@@ -26,14 +26,16 @@ script.json 例：
   python temp_voice.py film/script.json --redo     # 全部重做临时配音
   python temp_voice.py film/script.json --asr      # 用 faster-whisper 给所有句子逐字对齐（换成正式配音后用）
 """
-import asyncio, base64, difflib, json, os, subprocess, sys, urllib.error, urllib.request
+import asyncio, base64, difflib, hashlib, json, os, subprocess, sys, urllib.error, urllib.request
 from pathlib import Path
 from env_util import load_env
+import voice_timing
 
 load_env()
 
 SP = Path(sys.argv[1]).resolve(); D = SP.parent
-S = json.loads(SP.read_text('utf-8'))
+script_bytes = SP.read_bytes()
+S = json.loads(script_bytes.decode('utf-8-sig'))
 REDO, ASR = '--redo' in sys.argv, '--asr' in sys.argv
 _voice0 = str(S.get('voice') or '')
 PROVIDER = str(S.get('tts') or ('qwen' if _voice0.startswith(('longan', 'qwen')) else 'edge')).lower()
@@ -41,7 +43,14 @@ if PROVIDER not in ('edge', 'qwen'):
     sys.exit(f"script.json 的 tts 只能是 'edge' 或 'qwen'，现在是 {PROVIDER}")
 QWEN_MODEL = os.environ.get('QWEN_TTS_MODEL', 'qwen-audio-3.0-tts-plus')
 QWEN_BASE = os.environ.get('TOKEN_PLAN_BASE_URL', 'https://token-plan.cn-beijing.maas.aliyuncs.com').rstrip('/')
-VOICE = S.get('voice') or (os.environ.get('QWEN_TTS_VOICE') or 'longanlingxin' if PROVIDER == 'qwen' else 'zh-CN-YunxiNeural')
+VOICE = _voice0.strip()
+if PROVIDER == 'qwen':
+    if not VOICE or VOICE.lower().endswith('neural'):
+        VOICE = os.environ.get('QWEN_TTS_VOICE', '').strip() or 'longanlingxin'
+        if VOICE.lower().endswith('neural'):
+            sys.exit('QWEN_TTS_VOICE 不能使用 Edge 音色，请填写千问音色，例如 longanlingxin')
+elif not VOICE or VOICE.startswith(('longan', 'qwen')):
+    VOICE = 'zh-CN-YunxiNeural'
 RATE = S.get('rate', '+0%')
 (D / 'voice').mkdir(exist_ok=True)
 TRIM = "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.03"
@@ -53,7 +62,7 @@ def dur(f):
 
 def lead_silence(f):
     """切掉的开头静音有多长（逐字时间要减掉它）"""
-    out = subprocess.run(['ffmpeg', '-hide_banner', '-i', str(f), '-af', 'silencedetect=n=-45dB:d=0.02', '-f', 'null', '-'], capture_output=True, text=True).stderr
+    out = subprocess.run(['ffmpeg', '-hide_banner', '-i', str(f), '-af', 'silencedetect=n=-45dB:d=0.02', '-f', 'null', '-'], capture_output=True, text=True, encoding='utf-8', errors='replace').stderr
     for ln in out.splitlines():
         if 'silence_end' in ln and 'silence_start: 0' in out.split('silence_end')[0][-60:]:
             return max(0.0, float(ln.split('silence_end:')[1].split('|')[0]) - .03)
@@ -81,11 +90,17 @@ def qwen_rate():
 
 
 def qwen_tts(text, dst):
-    """千问 Token Plan 语音合成：POST SpeechSynthesizer → 下载 output.audio.url 到 dst。"""
+    """合成 WAV，兼容流式和整段响应。支持时间戳时返回字级时间。"""
     key = os.environ.get('TOKEN_PLAN_API_KEY', '').strip()
     if not key:
         sys.exit('缺少 TOKEN_PLAN_API_KEY：在 wallstreet-explainer/.env 里写 TOKEN_PLAN_API_KEY=sk-sp-...（格式见 .env.example）')
     inp = {'text': text, 'voice': VOICE, 'format': 'wav', 'sample_rate': 48000}
+    headers = {'Content-Type': 'application/json'}
+    # 字级时间戳只在流式模式下提供。其他音色保留原来的一次性下载方式。
+    default_stream = '1' if VOICE == 'longanlingxin' and QWEN_MODEL == 'qwen-audio-3.0-tts-plus' else '0'
+    if os.getenv('QWEN_TTS_TIMESTAMPS', default_stream).strip() == '1':
+        inp['word_timestamp_enabled'] = True
+        headers['X-DashScope-SSE'] = 'enable'
     rate = qwen_rate()
     if rate:
         inp['rate'] = rate
@@ -93,9 +108,14 @@ def qwen_tts(text, dst):
     req = urllib.request.Request(
         f'{QWEN_BASE}/api/v1/services/audio/tts/SpeechSynthesizer',
         data=json.dumps(body, ensure_ascii=False).encode('utf-8'), method='POST',
-        headers={'Authorization': f'Bearer {key}', 'Content-Type': 'application/json'})
+        headers=headers)
+    req.add_unredirected_header('Authorization', f'Bearer {key}')
     try:
         with urllib.request.urlopen(req, timeout=180) as r:
+            if 'text/event-stream' in getattr(r, 'headers', {}).get('Content-Type', '').lower():
+                audio_bytes, words = voice_timing.read_stream(r)
+                Path(dst).write_bytes(audio_bytes)
+                return words
             res = json.loads(r.read().decode('utf-8'))
     except urllib.error.HTTPError as e:
         detail = e.read().decode('utf-8', 'replace')[:800]
@@ -145,14 +165,19 @@ def asr_words(wav):
     return [[w.word, float(w.start), float(w.end)] for s in segs for w in s.words]
 
 
-def align_words(wav, caption):
-    """给没有自带逐词时间的配音（千问 TTS / 正式配音）对齐：ASR 优先，装不上就按字数均匀分。"""
+def align_words(wav, caption, native=None):
+    duration = dur(wav)
+    if voice_timing.usable(native, caption, duration):
+        return native, 'qwen'
     try:
-        return asr_words(wav)
+        words = asr_words(wav)
+        if voice_timing.usable(words, caption, duration):
+            return words, 'whisper'
+        reason = '识别结果缺失或时间不完整'
     except Exception as e:
-        print(f'提示：逐字对齐不可用（{type(e).__name__}: {e}），这句按字数均匀分配时刻；装好 faster-whisper 后跑 --asr 可重新对齐', file=sys.stderr)
-        d = dur(wav); n = max(1, len(caption))
-        return [[ch, d * i / n, d * (i + 1) / n] for i, ch in enumerate(caption) if ch.strip()]
+        reason = type(e).__name__
+    print(f'提示：{wav.name} 逐字对齐不可用（{reason}），按有声区间估时。请核对停顿，之后可用 --asr 重新对齐', file=sys.stderr)
+    return voice_timing.estimate(wav, caption), 'estimated'
 
 
 t = .15 + S.get('pre', 0.0); beats, inserts, title = [], [], None
@@ -161,25 +186,56 @@ for ln in S['lines']:
     lid, text = ln['id'], ln['text']; wav = D / 'voice' / f'{lid}.wav'; final = D / 'voice' / f'{lid}.final.wav'
     say = ln.get('say', text)
     src_key = f"{say}|qwen|{QWEN_MODEL}|{VOICE}|{RATE}|{final.exists()}" if PROVIDER == 'qwen' else f"{say}|{VOICE}|{RATE}|{final.exists()}"
+    if final.is_file():
+        src_key = 'final|' + hashlib.sha256(final.read_bytes()).hexdigest() + '|' + text
     if REDO or not wav.exists() or meta.get(lid, {}).get('key') != src_key:
         if final.exists():                       # 正式配音：只切静音，不变速
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(final), '-af', f'{TRIM},areverse,{TRIM},areverse', '-ar', '48000', '-ac', '1', str(wav)], check=True)
-            words = align_words(wav, text)
+            words, timing = align_words(wav, text)
         elif PROVIDER == 'qwen':                 # 千问 Token Plan 临时配音
-            raw = D / 'voice' / f'{lid}.qwen.wav'; qwen_tts(say, raw)
+            raw = D / 'voice' / f'{lid}.qwen.wav'; native = qwen_tts(say, raw)
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(raw), '-af', f'{TRIM},areverse,{TRIM},areverse', '-ar', '48000', '-ac', '1', str(wav)], check=True)
-            words = align_words(wav, text)
+            if native:
+                lead = lead_silence(raw)
+                native = [[w, max(0, a - lead), b - lead] for w, a, b in native if b > lead]
+            words, timing = align_words(wav, text, native)
         else:                                    # 临时配音：edge-tts
             mp3 = D / 'voice' / f'{lid}.edge.mp3'; words = asyncio.run(edge(say, mp3))
             lead = lead_silence(mp3)
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(mp3), '-af', f'{TRIM},areverse,{TRIM},areverse', '-ar', '48000', '-ac', '1', str(wav)], check=True)
             words = [[w, s - lead, e - lead] for w, s, e in words]
-        meta[lid] = {'key': src_key, 'words': words}
-    elif ASR:
-        meta[lid]['words'] = align_words(wav, text)
+            timing = 'edge'
+        meta[lid] = {'key': src_key, 'words': words, 'timing': timing}
+    elif meta[lid].get('timing') == 'estimated' and meta[lid].get('caption') != text:
+        # 同一发音可用不同字幕。估算的字时刻属于旧字幕，音频本身仍可复用。
+        words, timing = align_words(wav, text) if ASR else (voice_timing.estimate(wav, text), 'estimated')
+        meta[lid].update(words=words, timing=timing)
+    elif ASR or meta[lid].get('timing') in ('qwen', 'whisper'):
+        cached = meta[lid]
+        valid = voice_timing.usable(cached.get('words'), text, dur(wav))
+        if ASR or not valid:
+            words, timing = align_words(wav, text)
+            if not valid or timing != 'estimated' or cached.get('timing') not in ('edge', 'qwen', 'whisper'):
+                cached.update(words=words, timing=timing)
+    elif 'timing' not in meta[lid] and (PROVIDER == 'qwen' or final.exists()):
+        # 旧版均分结果没有标记。只重新对齐已有音频，避免重复调用 TTS。
+        old = meta[lid]['words']
+        duration = dur(wav)
+        uniform = [[c, duration*i/len(text), duration*(i+1)/len(text)]
+                   for i, c in enumerate(text) if c.strip()]
+        if old == uniform or not voice_timing.usable(old, text, duration):
+            words, timing = align_words(wav, text)
+            meta[lid].update(words=words, timing=timing)
+        else:
+            meta[lid]['timing'] = 'whisper'
+    # Edge 的词边界也可能与显示字幕完全不同（例如中文读法与阿拉伯数字）。
+    if meta[lid].get('timing', 'edge') == 'edge' and say != text and not voice_timing.usable(meta[lid]['words'], text, dur(wav)):
+        meta[lid].update(words=voice_timing.estimate(wav, text), timing='estimated')
+    meta[lid]['caption'] = text
     d = dur(wav); tm = char_times(text, meta[lid]['words'])
     beats.append({'id': lid, 'text': text, 'start': round(t, 4), 'end': round(t + d, 4), 'wav': f'voice/{lid}.wav',
-                  'chars': [[c, round(t + x, 4)] for c, x in zip(text, tm)]})
+                  'timing': meta[lid].get('timing', 'edge'),
+                  'chars': [[c, round(t + min(d, x), 4)] for c, x in zip(text, tm)]})
     t += d + ln.get('gap', .35)
     if 'bite' in ln:                              # 这句后面插原声
         bt = ln['bite']; t += bt.get('pre', .15) - ln.get('gap', .35); t0 = t; parts = []
@@ -189,7 +245,7 @@ for ln in S['lines']:
     if S.get('title', {}).get('after') == lid:
         title = {'start': round(t, 4), 'end': round(t + S['title']['len'], 4)}; t += S['title']['len']
 meta_p.write_text(json.dumps(meta, ensure_ascii=False, indent=1), 'utf-8')
-tl = {'fps': 30, 'duration': round(t + .95, 4), 'pre': S.get('pre', 0.0), 'title': title, 'beats': beats, 'inserts': inserts}
+tl = {'script_sha256': hashlib.sha256(script_bytes).hexdigest(), 'fps': 30, 'duration': round(t + .95, 4), 'pre': S.get('pre', 0.0), 'title': title, 'beats': beats, 'inserts': inserts}
 (D / 'timeline.json').write_text(json.dumps(tl, ensure_ascii=False, indent=1), 'utf-8')
 for b in beats: print(f"{b['id']:6s} {b['start']:7.2f}–{b['end']:6.2f}  {b['text'][:28]}")
 for i in inserts: print(f"{i['id']:6s} {i['start']:7.2f}–{i['end']:6.2f}  原声 {len(i['parts'])} 段")

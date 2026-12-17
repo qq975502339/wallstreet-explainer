@@ -92,7 +92,7 @@ function avatar(t,cx=902,cy=350,d=236,cls='ring'){
 function S(name,def){
  const {draw,host,...rest}=def;
  KIT.scene(name,{vert:true,code:[draw,head,source,zoomer],...rest,
-  make(p,c){if(host)needHost(c);p._av=!!def.av&&HOST.on&&p.avatar!==false;const f=draw(p,c);return t=>{KIT_VERT._bot=0;const inner=f(t)+(p._av?avatar(t,925,300,210):''),b=KIT_VERT._bot,dy=b?Math.round(Math.max(0,Math.min(260,(1236-b)/2))):0;
+  make(p,c){if(host)needHost(c);p._av=!!def.av&&HOST.on&&p.avatar!==false;const f=draw(p,c);return t=>{KIT_VERT._bot=0;const inner=f(t)+(p._av?avatar(c.hostTime(t),925,300,210):''),b=KIT_VERT._bot,dy=b?Math.round(Math.max(0,Math.min(260,(1236-b)/2))):0;
    const th=t-c.t0,hit=p.hero&&th>=0&&th<.36,body=dy?`<div class="v-abs" style="left:0;top:${dy}px;width:1080px;height:1920px">${inner}</div>`:inner;
    return root(p,hit?`<div class="v-abs" style="left:0;top:0;width:1080px;height:1574px;transform-origin:50% 45%;transform:scale(${f3(1+.07*(1-E(th/.36)))})">${body}</div>${th<.26?`<div class="v-abs" style="left:0;top:0;width:1080px;height:1574px;background:#fff;opacity:${f3(.7*(1-th/.26))}"></div>`:''}`:body,{bg:def.bg?.(p,c,t)});};}});
 }
@@ -103,7 +103,7 @@ S('v-host',{host:true,real:()=>true,
  help:{zoom:"景别：1.25 这样的数字，或 [{at:'@b02',s:1.3,x:0}] 中途硬切换档",name:'名字条（第一次出场写一次）',role:'名字条第二行：身份',nameAt:'名字条出现的时刻',caption:'她头顶的一行小标题'},
  beats:p=>A(p.zoom).length+(p.name?1:0),
  draw(p,c){const zf=zoomer(p,c),tn=c.at(p.nameAt)??c.t0+.5;
-  return t=>{const z=zf(t);let h=hostBox(t,z.s,z.x);
+  return t=>{const z=zf(t);let h=hostBox(c.hostTime(t),z.s,z.x);
    if(p.caption)h+=`<div class="v-topfade"></div><div class="v-pill" style="left:60px;top:150px;font-size:38px">${p.caption}</div>`;
    if(p.name){const st=pop(t,tn,.3,0);if(st){const k=E(C((t-tn)/.3));h+=`<div class="v-name" style="top:1120px;opacity:${f3(k)};transform:translateX(${f1((k-1)*50)}px)"><b>${p.name}</b>${p.role?`<i>${p.role}</i>`:''}</div>`;}}
    return h;};}
@@ -116,7 +116,7 @@ S('v-host-cards',{host:true,real:()=>true,minDur:1.6,
  beats:p=>A(p.items).length,
  check(p,c){const n=A(p.items).length,m=p.shape==='bar'?4:3;if(n>m)c.warn(`${n} 张卡太多，胸前放不下：最多 ${m} 张，多了改 v-list`);},
  draw(p,c){const zf=zoomer(p,c),its=A(p.items),ts=times(c,its),n=its.length,sh=p.shape??(its.some(i=>i.img)?'tall':'row');
-  return t=>{const z=zf(t);let h=hostBox(t,z.s,z.x)+'<div class="v-botfade"></div>';
+  return t=>{const z=zf(t);let h=hostBox(c.hostTime(t),z.s,z.x)+'<div class="v-botfade"></div>';
    if(p.title){h+=`<div class="v-topfade"></div><div class="v-pill" style="left:60px;top:150px;font-size:38px">${p.title}</div>`;}
    its.forEach((it,i)=>{
     let x,y,w,hh;
@@ -144,7 +144,7 @@ S('v-host-num',{host:true,real:()=>true,minDur:1.2,
   return t=>{const z=zf(t),k=C((t-ta)/.32),e=E(k);let mid='';
    if(k>0){const n=p.roll&&P.n!=null?P.n*E(C((t-ta)/.55)):undefined;
     mid=`<div class="${bk?'':'v-hfront'}" style="position:absolute;left:0;top:${f1(ny+(1-e)*(bk?120:0))}px;width:${W}px;text-align:center;opacity:${f3(C(k*2))};${bk?'':`transform:perspective(1400px) rotateY(-14deg) rotate(-3deg) scale(${f3(1+(1-e)*.35)})`}">${numSpan(p.value,fs,bk?p.color??'':'x3 v-x3 '+(p.color??''),{n,fixed:!!p.roll})}</div>`;}
-   let h=bk?hostBox(t,z.s,z.x,mid||' '):hostBox(t,z.s,z.x)+'<div class="v-botfade"></div>'+mid;
+   let h=bk?hostBox(c.hostTime(t),z.s,z.x,mid||' '):hostBox(c.hostTime(t),z.s,z.x)+'<div class="v-botfade"></div>'+mid;
    if(p.label){const st=pop(t,ta+.25);if(st)h+=`${bk?'<div class="v-botfade"></div>':''}<div style="position:absolute;left:0;width:${W}px;top:1150px;text-align:center;${st}"><span class="v-tag acc" style="position:static;display:inline-block;font-size:${fitU(p.label,52,900)}px">${p.label}</span></div>`;}
    return h;};}
 });
@@ -157,7 +157,7 @@ S('v-host-words',{host:true,real:()=>true,minDur:1.2,
  check(p,c){if(A(p.words).length>3)c.warn('大字超过 3 个，会盖住她');},
  draw(p,c){const zf=zoomer(p,c),ws=A(p.words).map(w=>typeof w==='string'?{text:w}:w),ts=times(c,ws,.15),n=ws.length,fss=ws.map(w=>fitH(w.text,n===1?230:w.hl?205:165,820)),ys=[];
   {let y=1275;for(let i=n-1;i>=0;i--){y-=fss[i]*1.12;ys[i]=y;}}
-  return t=>{const z=zf(t);let h=hostBox(t,z.s,z.x)+'<div class="v-botfade"></div>';
+  return t=>{const z=zf(t);let h=hostBox(c.hostTime(t),z.s,z.x)+'<div class="v-botfade"></div>';
    const chars=(w,i)=>{const cs=[...w.text];if(/[A-Za-z0-9]/.test(w.text)||cs.length<2)return w.text;return cs.map((ch,j)=>{const big=w.hl&&j===cs.length-1,r=big?-7:[-5,4,-3,6][(i+j)%4],dy=[0,-.07,.05,-.03][(i*2+j)%4];return `<span style="transform:translateY(${dy}em) rotate(${r}deg) scale(${big?1.13:1});margin:0 ${big?.09:.015}em">${ch}</span>`;}).join('');};
    ws.forEach((w,i)=>{const k=C((t-ts[i])/.2);if(k<=0)return;const sc=1+(1-E(k))*.5,x=i%2?0:-50;
     h+=`<div class="v-word v-x3${w.hl?' hl':''}" style="left:${x}px;top:${f1(ys[i])}px;width:${W-60}px;text-align:center;font-size:${fss[i]}px;opacity:${f3(C(k*2))};transform:perspective(1200px) rotateY(-18deg) rotateX(6deg) rotate(-3deg) scale(${f3(sc)})">${chars(w,i)}</div>`;});
@@ -170,7 +170,7 @@ S('v-host-bubbles',{host:true,real:()=>true,minDur:1.5,
  help:{items:"[{text:'乱世买黄金', mark:'？', at:'@b02:乱世'}]，最多 4 个；mark 是气泡角上的大符号（'？' '！'），这句话后面要被推翻就写 '？'",zoom:'景别，同 v-host'},
  beats:p=>A(p.items).length,
  draw(p,c){const zf=zoomer(p,c),its=A(p.items).map(w=>typeof w==='string'?{text:w}:w),ts=times(c,its,.2),PS=[[70,84,'l'],[570,150,'r'],[40,640,'l'],[590,700,'r']];
-  return t=>{const z=zf(t);let h=hostBox(t,z.s,z.x);
+  return t=>{const z=zf(t);let h=hostBox(c.hostTime(t),z.s,z.x);
    its.slice(0,4).forEach((it,i)=>{const k=C((t-ts[i])/.22);if(k<=0)return;const [x,y,sd]=PS[i],e=E(k);
     h+=`<div class="v-bub ${sd}" style="left:${x}px;top:${y}px;width:450px;opacity:${f3(C(k*2))};transform:scale(${f3(.7+.3*e)}) rotate(${sd==='l'?-5:4}deg);transform-origin:${sd==='l'?'90% 100%':'10% 100%'}">${it.text}${it.mark?`<div class="v-bmark" style="${sd==='l'?'right:-96px':'left:-96px'};top:-58px;transform:rotate(${sd==='l'?16:-16}deg)">${it.mark}</div>`:`<svg width="90" height="90" style="position:absolute;${sd==='l'?'right:-78px':'left:-78px;transform:scaleX(-1)'};top:-26px" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"><path d="M14 60L30 40M40 70L70 52M22 26L28 8"/></svg>`}</div>`;});
    return h;};}
@@ -182,7 +182,7 @@ S('v-host-sides',{host:true,real:()=>true,minDur:1.5,
  help:{items:"[{img, name, tag, at}]，1–2 张：第一张在左，第二张在右",zoom:'景别，同 v-host'},
  beats:p=>A(p.items).length,
  draw(p,c){const zf=zoomer(p,c),its=A(p.items).slice(0,2),ts=times(c,its,.2);
-  return t=>{const z=zf(t);let h=hostBox(t,z.s,z.x);
+  return t=>{const z=zf(t);let h=hostBox(c.hostTime(t),z.s,z.x);
    its.forEach((it,i)=>{const k=C((t-ts[i])/.28);if(k<=0)return;const e=E(k),x=i?740:40,dx=(1-e)*(i?80:-80);
     h+=`<div class="v-side" style="left:${x}px;top:660px;width:300px;height:400px;opacity:${f3(C(k*2))};transform:translateX(${f1(dx)}px) rotate(${i?2:-2}deg)"><img src="${it.img}">${it.tag?`<i>${it.tag}</i>`:''}${it.name?`<b style="font-size:${fitH(it.name,40,270)}px">${it.name}</b>`:''}</div>`;});
    return h;};}
@@ -195,6 +195,7 @@ window.KIT_VERT={S,V,HOST,PAT,CC,ccard,topOf,ARCS,W,H,ZH,A,plain,pop,times,fitH,
   {let st=document.getElementById('v-pat');if(!st){st=document.createElement('style');st.id='v-pat';document.head.appendChild(st);}st.textContent=patCSS(V.pattern);}
   if(!['dark','paper'].includes(V.skin))throw Error(`KIT_VERT.use 的 skin 只能是 'dark' 或 'paper'，现在是 ${V.skin}`);
   if((window.STAGE?.w??1920)!==W)throw Error('竖屏片的 index.html 里要先写 <script>window.STAGE={w:1080,h:1920}</script>（用 new_film.mjs --vertical 建的片子自带）');
+  HOST.on=false;
   if(o.host){const h=o.host===true?{}:o.host;
    HOST.name=h.name??'host';HOST.fps=h.fps??30;HOST.bright=h.bright??1;
    HOST.frames=K.F.CL[HOST.name]??0;
@@ -213,7 +214,7 @@ window.KIT_VERT={S,V,HOST,PAT,CC,ccard,topOf,ARCS,W,H,ZH,A,plain,pop,times,fitH,
   K.film=async list=>{
    const out=await film0(list);
    const hz=out.filter(s=>!SCN(s.scene)).map(s=>s.scene);if(hz.length)K.warns.push(`竖屏片里用了横屏场景（${[...new Set(hz)].join('、')}）：它们按 1920×1080 画，在竖屏里会出框，换成 v- 开头的场景`);
-   if(HOST.on){let run=0;for(const s of out){const has=s.scene.startsWith('v-host')||s.p._av||s.p._hostOn||((s.scene==='v-clip'||s.scene==='v-full')&&s.p.avatar!==false&&(s.scene==='v-clip'||s.p.avatar));
+   if(HOST.on){let run=0;for(const s of out){const has=s.scene.startsWith('v-host')||s.p._av||s.p._hostOn;
      if(has)run=0;else{run+=s.t1-s.t0;if(run>9)K.warns.push(`${s.t1.toFixed(1)} 秒前有 ${run.toFixed(1)} 秒完全没有她：参考片她占一半时间，隔几秒回到 v-host，或用 v-clip（角上有她的圆头像）`);}}}
    if(window.KIT_VPRO?.checkFilm)KIT_VPRO.checkFilm(out,m=>K.warns.push(m));
    return out;
@@ -245,6 +246,7 @@ S('v-clip',{real:()=>true,minDur:1.2,
  beats:p=>A(p.tags).length+A(p.strip).length+(p.num?1:0)+(p.person?.grayAt?1:0),
  check:needMedia,
  draw(p,c){const hh=headH(p),by=hh?150+hh+38:250,bh=1232-by,tags=norm(p.tags),ts=times(c,tags,.35),strip=A(p.strip),ss=times(c,strip,.4),av=HOST.on&&p.avatar!==false;
+  p._hostOn=av;
   const N=p.num,na=N?c.at(N.at)??c.t0+c.d*.5:0,ga=c.at(p.person?.grayAt);
   return t=>{let h=head(p,c,t,150,88,av?720:960),b=mimg(p,c,t);
    if(p.person){const g=ga!=null?C((t-ga)/.3):0;b+=`<img src="${p.person.img}" style="position:absolute;right:20px;bottom:0;height:${f1(bh*.62)}px;filter:grayscale(${f3(g)}) brightness(${f3(1-g*.45)})">${p.person.name?`<div class="v-tag dark" style="right:40px;bottom:24px;font-size:38px">${p.person.name}</div>`:''}`;}
@@ -256,7 +258,7 @@ S('v-clip',{real:()=>true,minDur:1.2,
      b+=`<div class="v-chip" style="left:${f1(40+i*(w+14))}px;bottom:24px;width:${f1(w)}px;height:124px;gap:2px;${st}">${s.value?numSpan(s.value,fitN(s.value,58,w-24),'white'):''}<div class="ss" style="font-size:${fitU(s.title,30,w-20)}px">${s.title??''}</div></div>`;});}
    if(p.source)b+=`<div class="v-cap" style="${av?'left':'right'}:24px;top:16px">${p.source}</div>`;
    h+=`<div class="v-band" style="top:${by}px;height:${bh}px">${b}</div>`;
-   if(av)h+=avatar(t,902,by+10);
+   if(av)h+=avatar(c.hostTime(t),902,by+10);
    return h;};}
 });
 
@@ -266,7 +268,8 @@ S('v-full',{real:()=>true,minDur:1,
  beats:p=>A(p.tags).length,
  check:needMedia,
  draw(p,c){const tags=norm(p.tags),ts=times(c,tags,.35);
-  return t=>`<div class="v-band" style="top:0;height:${ZH}px;box-shadow:none">${mimg(p,c,t)}<div style="position:absolute;inset:0;background:rgba(0,0,0,${p.dim??.25})"></div></div><div class="v-topfade"></div>${head(p,c,t,150,104)}${tagsHTML(tags,ts,t,60,1180)}${p.source?`<div class="v-cap" style="left:62px;top:1500px">${p.source}</div>`:''}${p.avatar&&HOST.on?avatar(t,170,1110,220):''}`;}
+  p._hostOn=HOST.on&&!!p.avatar;
+  return t=>`<div class="v-band" style="top:0;height:${ZH}px;box-shadow:none">${mimg(p,c,t)}<div style="position:absolute;inset:0;background:rgba(0,0,0,${p.dim??.25})"></div></div><div class="v-topfade"></div>${head(p,c,t,150,104)}${tagsHTML(tags,ts,t,60,1180)}${p.source?`<div class="v-cap" style="left:62px;top:1500px">${p.source}</div>`:''}${p._hostOn?avatar(c.hostTime(t),170,1110,220):''}`;}
 });
 
 S('v-chapter',{minDur:1,

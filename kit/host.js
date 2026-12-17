@@ -91,6 +91,7 @@ async function use(K,o={}){
  {const cx=(HOST.box?.cx??[]).filter(v=>v!=null).sort((a,b)=>a-b);HOST.cx0=cx.length?cx[cx.length>>1]:null;}
  window.KIT_HOST.clipSrc=F.clipSrc;
  // 每一镜加 host:'pip' / 'window'：把那一镜的画面包一层
+ K.presenter=true;
  const film0=K.film;
  K.film=async (list,opts={})=>{
   const out=await film0(list,{...opts,presenter:true,calm:HOST.calm});
@@ -157,12 +158,13 @@ KIT.scene('host',{
   if(sw&&!HOST.box)c.warn('swap 要她的抠像（assets/cut/host/），没有就只换不了背景');
   const color=col(sw?.color??'gold');
   return t=>{
+   const speechTime=c.hostTime(t);
    let cam=zoomK(t);
    const mid=items.map(it=>wallItem(it,t)).join('');
    let back;
    if(sw&&t>=sw.t){
     // 身后换世界：舞台（暖色的光对着她的主光）+ 巨字（0.3 秒从 1.12 倍长到 1，夹在人和底之间）
-    const g=E((t-sw.t)/.3),ws=A(sw.words),size=sw.size??560,hx=headX(t),gap=sw.gap??310,top=sw.top??190;
+    const g=E((t-sw.t)/.3),ws=A(sw.words),size=sw.size??560,hx=headX(speechTime),gap=sw.gap??310,top=sw.top??190;
     const gm=[mixc('#ffffff',color,.12),mixc('#ffffff',color,.42)];
     let mg='';if(ws.length===1)mg=S25.mega(ws[0],{x:hx,y:top,size,anchor:'c',m:gm,s:lerp(1.12,1,g),o:g});
     else mg=S25.mega(ws[0],{x:hx-gap,y:top,size,anchor:'r',m:gm,s:lerp(1.12,1,g),o:g})+S25.mega(ws[1],{x:hx+gap,y:top,size,anchor:'l',m:gm,s:lerp(1.12,1,g),o:g});
@@ -170,7 +172,7 @@ KIT.scene('host',{
     back=`<div style="position:absolute;left:-480px;top:-270px;width:2880px;height:1620px">${stage({tone:'navy',glow:sw.glow??'#c9a25a',gx:'50%',gy:'38%',go:.3})}</div>${mg}${bw}`;
     // 换的那一帧推一下（参考片：换背景时机位没动，只是字从小长大；这里加 2% 的推，让"换"这一下有重量）
     if(!HOST.calm)cam={...cam,s:cam.s*(1+.02*E((t-sw.t)/.5))};
-    return roomHTML(t,cam,{back,mid:' ',cut:true})+`<div class="k-full" style="z-index:12;background:radial-gradient(ellipse 60% 70% at 50% 45%,transparent 50%,#000a)"></div>`;
+    return roomHTML(speechTime,cam,{back,mid:' ',cut:true})+`<div class="k-full" style="z-index:12;background:radial-gradient(ellipse 60% 70% at 50% 45%,transparent 50%,#000a)"></div>`;
    }
    const fl=items.find(it=>it.fillT!=null&&t>=it.fillT);
    if(fl){
@@ -181,10 +183,10 @@ KIT.scene('host',{
     const bx=lerp(sx-sw2/2,0,e),by=lerp(sy-sh2/2,0,e),bw=lerp(sw2,1920,e),bh=lerp(sh2,1080,e),rot=lerp(fl.rot??(fl.side==='r'?1.6:-1.6),0,e);
     const src=fl.fill.clip?KIT_HOST.clipSrc(fl.fill.clip,t,fl.fillT):fl.img;
     const vel=(IO(C((t+1/30-fl.fillT)/fl.fillD))-e)*1920;
-    return `<div class="k-full" style="filter:blur(${f1(e*10)}px) brightness(${f3(1-e*.5)})">${roomHTML(t,camF,{mid:items.filter(x=>x!==fl).map(it=>wallItem(it,t)).join('')})}</div>`+
+    return `<div class="k-full" style="filter:blur(${f1(e*10)}px) brightness(${f3(1-e*.5)})">${roomHTML(speechTime,camF,{mid:items.filter(x=>x!==fl).map(it=>wallItem(it,t)).join('')})}</div>`+
      `<div class="h-wall pic" style="z-index:60;left:${f1(bx)}px;top:${f1(by)}px;width:${f1(bw)}px;height:${f1(bh)}px;transform:rotate(${f3(rot)}deg);border-width:${f1(7*(1-e))}px;border-radius:${f1(6*(1-e))}px;filter:sepia(${f3(.12*(1-e))}) brightness(${f3(lerp(.9,1,e))})${vel>40?` blur(${f1(Math.min(6,vel/60))}px)`:''}"><img src="${src}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></div>`;
    }
-   return roomHTML(t,cam,{mid});
+   return roomHTML(speechTime,cam,{mid});
   };
  }
 });

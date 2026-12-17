@@ -47,6 +47,35 @@ const run=async mode=>{
     }
   }
   console.log(mode,report.shots.length,'shots OK');
+  if(mode==='--demo-v'){
+    assert.equal(hostShots(report.shots).length,0,'无主持人的竖屏示例不应提交数字人任务');
+    for(const spec of [{scene:'v-clip',img:'assets/kit/ph/site.jpg'},{scene:'v-host'},{scene:'vp-words',words:['成本']}]){
+      const resumedVertical=await exec(`(async()=>{
+        const k=await KIT.use(await FB.init());
+        await KIT_VERT.use(k,{host:true});
+        const img='assets/kit/ph/site.jpg';
+        return k.film([{...${JSON.stringify(spec)},keep:'clip',says:'出镜',until:2},
+          {scene:'v-full',img,says:'插播',until:5},{resume:'clip',says:'接回',until:8}]);
+      })()`);
+      context.KIT_VERT.HOST.frames=300;
+      assert.match(resumedVertical[2].f(6),/host\/0181.jpg/);
+      assert.deepEqual(Array.from(hostShots(context.KIT_REPORT.shots),s=>s.id),['shot01','shot03']);
+    }
+    for(const enabled of [true,false]){
+      await exec(`(async()=>{
+        const k=await KIT.use(await FB.init());
+        await KIT_VERT.use(k,{host:${enabled}});
+        const img='assets/kit/ph/site.jpg';
+        await k.film([
+          {scene:'v-clip',img,says:'默认头像',until:3},
+          {scene:'v-clip',img,says:'关闭头像',avatar:false,until:6},
+          {scene:'v-full',img,says:'默认无头像',until:9},
+          {scene:'v-full',img,says:'显示头像',avatar:true,until:12}
+        ]);
+      })()`);
+      assert.deepEqual(Array.from(hostShots(context.KIT_REPORT.shots),s=>s.id),enabled?['shot01','shot04']:[]);
+    }
+  }
   if(mode!=='--demo3')return;
   assert.equal(report.shots.length,15);
   assert.ok(fs.existsSync(path.join(dir,'visual.md')));
@@ -145,13 +174,23 @@ const run=async mode=>{
     changes:[{at:4,values:{fee:3}}]},away,back]);
   assert.match(calc[2].f(3.5),/80元/);
   assert.match(calc[2].f(4.7),/72元/);
-  const updated=await film([{...moving,plan:{action:'原镜头'}},away,
+  await assert.rejects(film([{...moving,host:'pip'}]),/KIT_HOST.use/);
+  const cited=await film([{...moving,factIds:['F01']},away,{...back,factIds:[]}]);
+  assert.deepEqual(Array.from(cited[2].p.factIds),['F01']);
+  assert.deepEqual(Array.from(context.KIT_REPORT.shots[2].facts),['F01']);
+  assert.ok(auditVisual(dir,context.KIT_REPORT.shots).warnings.some(w=>w.includes('F01 在镜头中使用')));
+  const presenter=async(list,options={})=>exec(`(async()=>{const k=await KIT.use(await FB.init());await KIT_HOST.use(k);return k.film(${JSON.stringify(list)},${JSON.stringify(options)})})()`);
+  const resumedHost=await presenter([{scene:'host',keep:'h',says:'开场',until:2},
+    {...away,until:5},{resume:'h',says:'继续',until:8}]);
+  Object.assign(context.KIT_HOST.HOST,{frames:300,fps:30});
+  assert.match(resumedHost[2].f(6),/host\/0181.jpg/);
+  assert.match(resumedHost[0].f(1),/host\/0031.jpg/);
+  const updated=await presenter([{...moving,plan:{action:'原镜头'}},away,
     {...back,plan:{action:'接续'},host:'pip',enter:'flat',factIds:['F01']}]);
   const row=context.KIT_REPORT.shots[2];
   assert.match(updated[2].f(3.4),/rotateX\(/);
   assert.equal(row.host,'pip');assert.equal(row.plan.action,'接续');assert.equal(row.facts[0],'F01');
   assert.equal(context.KIT_REPORT.shots[0].plan.action,'原镜头');
-  const presenter=async(list,options={})=>exec(`(async()=>{const k=await KIT.use(await FB.init());await KIT_HOST.use(k);return k.film(${JSON.stringify(list)},${JSON.stringify(options)})})()`);
   const off=await presenter([away,{...moving,until:6}],{autoEnter:false});
   assert.equal(off[1].enter,'cut');
   const room={scene:'host',says:'主持人',until:6};

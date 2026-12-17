@@ -80,11 +80,11 @@ node scripts/render.mjs --dir <片子目录> --check / --sheet / --video --h 720
 python scripts/mix.py <片子目录> --check                   # 声音还是 temp_voice 的配音轨
 ```
 
-- **逐镜生成**：只处理 `host_shots.json` 里的出镜镜头，每镜使用同一张形象图和对应时段的配音。Vidu S3 云端不设本地时长上限，按音频实际时长提交。只在明确指定 `--provider minimax` 时要求单镜 <15 秒。不要因服务报错自动切换供应商。
+- **逐镜生成**：只处理 `host_shots.json` 里的出镜镜头，每镜使用同一张形象图和对应时段的配音。Vidu S3 云端不设本地时长上限，按音频实际时长提交。只在明确指定 `--provider minimax` 时要求单镜 <15 秒。不要因服务报错自动切换供应商。输入更新后重新导出 `--host-shots`。云端任务中断或明确失败后，排查原因并重跑原命令，避免用 `--redo` 重做全部付费镜头。
 - **表演与画幅**：默认云端使用高表达力表演时间轴。按 [出镜流程](references/presenter.md) 和 [动作指南](references/vidu-s3/s3-avatar-prompt-writing/references/prompt-writing.md) 读取首帧与实际口播，给每个出镜镜头写 `prompt` 数组，每段写清眼神、表情、一个主动作及收势，呼应反问、转折和数据重音。云端使用简短动作指令，不直接粘贴七段式长文。漏写时脚本根据台词和逐字时间自动补全。`--dry-run` 检查每镜动作，避免反复点头、手势出框。使用已安装的官方开源版 `--vidu-local` 时，先读 [官方提示词](references/vidu-s3/s3-avatar-prompt-writing/SKILL.md) 和 [详细指南](references/vidu-s3/s3-avatar-prompt-writing/references/prompt-writing.md)，按每镜首帧、语气和动作设计英文提示词序列，写入这一镜的 `prompt`。详见 [出镜流程](references/presenter.md)。横竖屏从 `index.html` 判断，选择与目标画幅一致的图片，竖屏输出 1080×1920。
 - **帧号对齐**：生成片段抽成 `assets/clips/host/NNNN.jpg`，按 `timeline.json` 的 fps 写全局帧号（没出镜的时段用相邻帧顶住），更新 `counts.json`；已生成的镜头按图片/音频/提示词哈希复用，中断后重跑会续查 `task_id`。
 - 挂墙照片、身后换世界（`swap`）、竖屏 `behind` 需要她的逐帧抠像：生成帧之后再跑 `matte.py` + `matte_clean.py`（或先用不依赖抠像的 `scene:'host'` / `pip` / `window`）。
-- 项目根目录 `.env` 内的 `TOKEN_PLAN_API_KEY` 用于配音，`VIDU_API_KEY` 用于 Vidu 云端离线生成。只检查镜头用 `--dry-run`，只读已有视频用 `--offline`。备用 MiniMax 使用 `AUTODL_API_KEY`，详情见 `.env.example`。
+- 项目根目录 `.env` 内的 `TOKEN_PLAN_API_KEY` 用于配音，`VIDU_API_KEY` 用于 Vidu 云端离线生成。只检查镜头用 `--dry-run`，验证本地视频与配音是否匹配用 `--offline --dry-run`，通过后用 `--offline` 抽帧。不要跳过未完成任务或缓存不匹配的提示。备用 MiniMax 使用 `AUTODL_API_KEY`，详情见 `.env.example`。
 
 ## 这份 skill 是什么
 
@@ -155,7 +155,7 @@ python scripts/mix.py <片子目录> --check                   # 声音还是 te
 
 ### 跨镜头场景复用与智能转场
 
-- **跨镜头场景复用**：给要保留的场景写 `keep:'id'`，中途切去主持人（或别的镜头）后再用 `resume:'id'` 接回来。`resume` 镜头只写 `scene`（可省）、`resume`、`until`、`says`，不重复写场景参数；动画时钟在切走期间暂停，回来从暂停处继续，不重新进场。被保留场景里的动作锚点仍按它自己的原台词计时。
+- **跨镜头场景复用**：给要保留的场景写 `keep:'id'`，中途切去主持人（或别的镜头）后再用 `resume:'id'` 接回来。`resume` 镜头只写 `scene`（可省）、`resume`、`until`、`says`，不重复写场景参数；动画时钟在切走期间暂停，回来从暂停处继续，不重新进场。被保留场景里的动作锚点仍按它自己的原台词计时。数字人口型和抠像始终按全片时间取帧。接回镜头继承原画面的事实 ID，新增引用会合并。
 - **智能转场**：不写 `enter` 时，横屏镜头按前后类型自动选（如上一镜讲完、当前是 `number`/`chart` 等可倒桌面的场景时用 `flat`；`person`→`person` 交替用 `push`/`push-right`；连续同种非 cut 会避开）。显式写 `enter` 以写的为准；需要完全关闭自动分配时用 `K.film(list,{autoEnter:false})`。`--check` 输出的接法带 `*` 表示自动选择。
 
 ## 模板档：一条片怎么做
@@ -240,7 +240,7 @@ node scripts/render.mjs --dir <片子目录> --video --h 720
 
 ## 配音：先用临时语音
 
-- 先用 `temp_voice.py` 出临时配音，排出时间线，画面照它做。默认 edge-tts（`zh-CN-YunxiNeural`）；要千问 Token Plan 的 `qwen-audio-3.0-tts-plus` 龙安灵心音色，在 `script.json` 顶层写 `"tts": "qwen"`（或 `"voice": "longanlingxin"` 自动识别），并在项目根目录 `.env` 写 `TOKEN_PLAN_API_KEY=sk-sp-...`（模板见 `.env.example`）。千问配音的逐字时刻用 faster-whisper 对齐（装不上会退成按字数均分并提示）。
+- 先用 `temp_voice.py` 出临时配音，排出时间线，画面照它做。默认 edge-tts（`zh-CN-YunxiNeural`）；要千问 Token Plan 的 `qwen-audio-3.0-tts-plus` 龙安灵心音色，在 `script.json` 顶层写 `"tts": "qwen"`（或 `"voice": "longanlingxin"` 自动识别），并在项目根目录 `.env` 写 `TOKEN_PLAN_API_KEY=sk-sp-...`（模板见 `.env.example`）。龙安灵心优先使用流式字级时间戳，缺失时用 faster-whisper 对齐。`timeline.json` 中标为 `timing: "estimated"` 的句子按有声区间估时，交片前核对重音与停顿。
 - 文案和画面都定了，再换正式配音（任何 TTS、克隆音色或真人录音都可以）：每句存成 `voice/<id>.final.wav`，跑 `temp_voice.py script.json --asr`。
 - 配音一律：切掉首尾静音、保持原速、句间停顿只由 `gap` 决定。不要事后用 atempo 加速，切掉静音以后再加速会很急促。
 - 项目根目录 `.env`（不进仓库）统一放密钥：`TOKEN_PLAN_API_KEY` 给千问 TTS/生图，`VIDU_*` 给 Vidu S3，`AUTODL_*` 给 MiniMax；模板见 `.env.example`。已经存在的系统环境变量优先。

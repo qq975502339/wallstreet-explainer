@@ -13,7 +13,7 @@ export function stub(S) {
     if (!ln.id || !ln.text) throw Error(`script.json 的每一句都要有 id 和 text：${JSON.stringify(ln)}`);
     const chars = []; let x = 0;
     for (const ch of ln.text) { chars.push([ch, +(t + x).toFixed(4)]); x += per(ch); }
-    beats.push({id: ln.id, text: ln.text, start: +t.toFixed(4), end: +(t + x).toFixed(4), wav: null, chars});
+    beats.push({id: ln.id, text: ln.text, say: ln.say ?? ln.text, start: +t.toFixed(4), end: +(t + x).toFixed(4), wav: null, chars});
     t += x + (ln.gap ?? .35);
     if (ln.bite) {
       const bt = ln.bite; t += (bt.pre ?? .15) - (ln.gap ?? .35); const t0 = t, parts = [];

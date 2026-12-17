@@ -11,7 +11,7 @@
 
 **第一步：临时配音**（`scripts/temp_voice.py`）。默认用免费的 edge-tts（“云希” `zh-CN-YunxiNeural`）给每句话出一条，同时生成 `timeline.json`，里面有每个字的时刻、原声插段和片名的位置。画面全部挂在这些字的时刻上（`cue(句id, '词')`），所以后面换了配音，画面会自动顺延。
 
-也可以用千问 Token Plan 的 `qwen-audio-3.0-tts-plus`（龙安灵心音色）：在 `script.json` 顶层写 `"tts": "qwen"`（不写 `voice` 时默认 `longanlingxin`，也可写环境变量 `QWEN_TTS_VOICE` / `QWEN_TTS_MODEL` 覆盖），并在项目根目录 `.env` 写 `TOKEN_PLAN_API_KEY=sk-sp-...`（模板 `.env.example`）。千问返回整段 wav，脚本会切静音后用 faster-whisper 逐字对齐；没装好对齐模型时会退成按字数均匀分配并提示，装好后跑 `temp_voice.py script.json --asr` 重新对齐。`rate` 支持 `"+10%"` 这种写法。
+也可以用千问 Token Plan 的 `qwen-audio-3.0-tts-plus`（龙安灵心音色）：在 `script.json` 顶层写 `"tts": "qwen"`（不写 `voice` 时默认 `longanlingxin`，也可写环境变量 `QWEN_TTS_VOICE` / `QWEN_TTS_MODEL` 覆盖），并在项目根目录 `.env` 写 `TOKEN_PLAN_API_KEY=sk-sp-...`（模板 `.env.example`）。切换到千问时，模板残留的 Edge 音色会改用千问配置。龙安灵心默认请求流式字级时间戳，网关只支持整段音频时可设 `QWEN_TTS_TIMESTAMPS=0`。缺少有效时间戳时，脚本先尝试 faster-whisper，再按实际有声区间估时。`timeline.json` 每句的 `timing` 标记来源，`estimated` 表示需要检查。装好识别模型后可用 `temp_voice.py script.json --asr` 对已有音频重新对齐。`rate` 支持 `"+10%"` 这种写法。
 
 **第二步：正式配音**（文案和画面都定了以后）。正式配音可以是任何 TTS、克隆音色或真人录音，每句存成 `voice/<句子id>.final.wav`，然后：
 
@@ -19,7 +19,7 @@
 python scripts/temp_voice.py film/script.json --asr
 ```
 
-它会换上正式配音、切掉静音，并用 faster-whisper 重新逐字对齐。
+同名正式配音的内容变化后，脚本会重新裁剪静音并对齐。识别结果缺字过多、首尾缺失或词序重叠时，按有声区间估时并标记为 `estimated`。只改字幕 `text` 并保持 `say` 不变时，脚本复用语音，按新字幕更新估算的字时刻。配音时间线会保存 `script.json` 的文件摘要。改动读法、停顿或其他文案字段后，先重跑 `temp_voice.py`，再重新导出数字人镜头清单。旧版配音时间线首次导出前也需更新一次。
 
 **所有配音都这样处理：**
 - 每句先切掉首尾静音，再按 `gap` 留停顿，一般 0.35 秒，换段处 0.5 秒。不切静音的话，每句前后会带 0.2–0.6 秒空白，再加上停顿，节奏会时长时短。

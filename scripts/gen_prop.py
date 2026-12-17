@@ -67,39 +67,32 @@ def images(log):
 
 def find_image(res):
     """从千问 Token Plan 返回里找图片 URL 或 base64。"""
-    try:
-        content = res['output']['choices'][0]['message']['content']
-        for item in content if isinstance(content, list) else [content]:
-            if isinstance(item, dict):
-                for key in ('image', 'url', 'image_url'):
-                    if isinstance(item.get(key), str) and item[key]:
-                        return item[key]
-            elif isinstance(item, str) and (item.startswith('http') or len(item) > 200):
-                return item
-    except (KeyError, IndexError, TypeError):
-        pass
-
     def walk(v):
         if isinstance(v, str):
-            if v.startswith(('http://', 'https://')):
-                return v
-            if len(v) > 500 and re.fullmatch(r'[A-Za-z0-9+/=\r\n]+', v[:200] + v[-10:]):
-                return 'b64:' + v
+            value = v.strip()
+            if value.startswith(('https://', 'http://')):
+                return value
+            if value.startswith('data:'):
+                header, _, value = value.partition(',')
+                if not re.fullmatch(r'data:image/[^;,]+;base64', header, re.I):
+                    return None
+                return 'b64:' + ''.join(value.split())
+            encoded = ''.join(value.split())
+            if encoded.startswith(('iVBORw0KGgo', '/9j/', 'UklGR', 'R0lGOD', 'Qk')) or (
+                    len(encoded) > 200 and re.fullmatch(r'[A-Za-z0-9+/]+={0,2}', encoded)):
+                return 'b64:' + encoded
         elif isinstance(v, dict):
-            for key in ('image', 'url', 'image_url', 'b64_json', 'b64', 'data'):
+            for key in ('image', 'image_url', 'b64_json', 'b64', 'base64', 'url', 'data',
+                        'output', 'choices', 'message', 'content', 'results'):
                 if key in v:
-                    got = walk(v[key])
-                    if got:
-                        return got
-            for x in v.values():
-                got = walk(x)
-                if got:
-                    return got
+                    found = walk(v[key])
+                    if found:
+                        return found
         elif isinstance(v, list):
-            for x in v:
-                got = walk(x)
-                if got:
-                    return got
+            for item in v:
+                found = walk(item)
+                if found:
+                    return found
         return None
 
     return walk(res)
@@ -119,7 +112,8 @@ def qwen_generate(request, out_dir, name):
     url = f'{base}/api/v1/services/aigc/multimodal-generation/generation'
     req = urllib.request.Request(
         url, data=json.dumps(body, ensure_ascii=False).encode('utf-8'), method='POST',
-        headers={'Authorization': f'Bearer {key}', 'Content-Type': 'application/json'})
+        headers={'Content-Type': 'application/json'})
+    req.add_unredirected_header('Authorization', f'Bearer {key}')
     try:
         with urllib.request.urlopen(req, timeout=300) as r:
             raw_text = r.read().decode('utf-8')
@@ -130,16 +124,20 @@ def qwen_generate(request, out_dir, name):
     except urllib.error.URLError as e:
         raise SystemExit(f'千问图像生成连不上：{e.reason}')
     logfile = out_dir / f'log_{name}.txt'
-    logfile.write_text(f'model: {model}\nurl: {url}\nrequest:\n{json.dumps(body, ensure_ascii=False, indent=1)}\nresponse:\n{raw_text}\n', encoding='utf-8')
+    logfile.write_text(f'model: {model}\nrequest_id: {res.get("request_id", "")}\n', encoding='utf-8')
     found = find_image(res)
     if not found:
         raise SystemExit(f'千问图像生成返回里没找到图片 URL / base64，检查 {logfile}')
-    tmp = Path(tempfile.mkdtemp(prefix='genprop_')) / 'raw.png'
     if found.startswith('b64:'):
-        tmp.write_bytes(base64.b64decode(found[4:]))
+        try:
+            data = base64.b64decode(found[4:], validate=True)
+        except ValueError as exc:
+            raise SystemExit('千问返回的图片 Base64 无效') from exc
     else:
         with urllib.request.urlopen(urllib.request.Request(found, headers={'User-Agent': 'wallstreet-explainer'}), timeout=180) as r:
-            tmp.write_bytes(r.read())
+            data = r.read()
+    tmp = Path(tempfile.mkdtemp(prefix='genprop_')) / 'raw.png'
+    tmp.write_bytes(data)
     return tmp
 
 

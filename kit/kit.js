@@ -296,6 +296,7 @@ function intervals(list,T,duration){
    // 入场和审片帧属于本次上屏。复制原配置，避免复用镜头的 host、plan 等倒灌。
    const {keep,enter,until,keyframes,prompt,...source}=track.source;
    sp={...source,...shot};
+   if(source.factIds!=null)sp.factIds=[...new Set([...A(source.factIds),...A(shot.factIds)])];
   }else{
    track={source:shot,start:t0,end:t0,parts:[]};
    if(shot.keep!=null){
@@ -434,6 +435,7 @@ async function use(F){
    const tag=`第 ${i+1} 镜（${sp.scene??'?'}${sp.says?`：${sp.says}`:''}）`,def=SCENES[sp.scene];
    if(!def)throw Error(`${tag}：没有这个场景。能用的：${Object.keys(SCENES).join('、')}`);
    const p={...(def.defaults??{}),...sp};
+   if(!def.vert&&(p.host||sp.scene==='host')&&!K.presenter)throw Error(tag+'：出镜前需要 await KIT_HOST.use(K)');
    for(const k of def.need??[])if(p[k]==null)throw Error(`${tag}：缺参数 ${k}${def.help?.[k]?`（${def.help[k]}）`:''}`);
    const prev=out[i-1];
    const {enter,enterAuto=false,reason}=pickEnter(out,p,def,t1-t0,opts);
@@ -443,6 +445,8 @@ async function use(F){
    const local=localTimer(track,T);
    const c={i,t0:track.start,t1:track.end,d:track.end-track.start,T:local,K,p,enter,prev:prev?.f??null,tag,warn:m=>warn(`${tag}：${m}`)};
    c.at=v=>v==null?null:local(v);
+   // 画面动作可以暂停，口播帧、抠像和人脸位置始终跟随全片配音。
+   c.hostTime=t=>t0+(t-start);
    // 原镜头的机位和入场参数只初始化一次，返回时只包本次的转场。
    if(sp.resume!=null)c.enter=track.intro;
    else track.intro=enter;
@@ -459,7 +463,7 @@ async function use(F){
     ?MV.layFlat(t,{t0:start,d:.7,html:MV.still(c.prev,t0-.01),why:sp.says})
     :L(cam,camp,o.z??.25,o.html??stage(o),{zi:0});
    let decorated=track.draw;
-   if(!decorated||enter==='flat'||p.host!==track.source.host||p.tone!==track.tone){
+   if(!decorated||def.vert||sp.scene==='host'||enter==='flat'||p.host!==track.source.host||p.tone!==track.tone){
     if(def.prep)await def.prep(p,c);
     def.check?.(p,c);
     const base=def.make(p,c);
@@ -482,8 +486,10 @@ async function use(F){
    if(s.p._review)Object.assign(row,{keyframes:s.p._review,host:s.p.host,plan:s.p.plan??{},
      facts:A(s.p.factIds),assets:[...scanImgs(s.p)]});
    // 她出镜的镜头（数字人生成按这些镜头逐段生成，见 scripts/gen_host.py）
-   const onHost=s.scene==='host'||s.scene.startsWith('v-host')||!!s.p.host||!!s.p._av||!!s.p._hostOn||((s.scene==='v-clip'||s.scene==='v-full')&&s.p.avatar!==false&&(s.scene==='v-clip'||s.p.avatar));
-   if(onHost)row.host=s.scene==='host'||s.scene.startsWith('v-host')?'room':(s.p.host??(s.p._av?'avatar':true));
+   const room=s.scene==='host'||s.scene.startsWith('v-host');
+   const onHost=room||!!s.p._av||!!s.p._hostOn||(!SCENES[s.scene].vert&&!!s.p.host);
+   if(onHost)row.host=room?'room':(s.p.host||(s.p._av?'avatar':true));
+   else delete row.host;
    if(onHost&&s.p.prompt!=null)row.prompt=s.p.prompt;
    return row;
   };

@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import wave
@@ -38,6 +39,134 @@ class HostTests(unittest.TestCase):
     def invoke(self, *args):
         with patch.object(sys, 'argv', ['gen_host', str(self.film), '--image', str(self.image), *args]):
             g.main()
+
+    def test_failed_vidu_retries_only_failed_shot(self):
+        args = SimpleNamespace(redo=False, vidu_local=None, timeout=5, poll=1)
+        meta = {'resolution':'720p', 'actions':[]}
+        def run(sid):
+            folder = self.film / sid
+            folder.mkdir(exist_ok=True)
+            return g.vidu_clip(dict(id=sid, dur=4), folder, self.image, None, meta, args)
+        success = {'state':'success','creations':[{'url':'https://example.invalid'}]}
+        with patch.object(g,'data_uri',return_value='mock'), patch.object(g,'validate_video'), \
+             patch.object(g,'download',side_effect=lambda url,path,**kw:path.write_bytes(b'clip')), \
+             patch.object(v,'submit',side_effect=['one','bad','retry']) as submit, \
+             patch.object(v,'request',side_effect=[success,{'state':'failed'},success]):
+            run('one')
+            with self.assertRaises(v.TaskFailed):
+                run('two')
+            self.assertFalse((self.film / 'two/task.json').exists())
+            run('one')
+            run('two')
+            self.assertEqual(submit.call_count,3)
+
+    @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'ffmpeg required')
+    def test_short_vidu_result_does_not_loop(self):
+        for seconds in (1,4):
+            subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i',f'color=s=64x64:r=30:d={seconds}',
+                            '-c:v','mpeg4',str(self.film/f'{seconds}.mp4')],check=True)
+        args = SimpleNamespace(redo=False,vidu_local=None,timeout=3,poll=1)
+        def run():
+            return g.vidu_clip(dict(id='shot01',dur=4),self.film,self.image,None,
+                               dict(resolution='720p',actions=[]),args)
+        with patch.object(g,'data_uri',return_value='fixture'), \
+             patch.object(v,'submit',side_effect=['short','fresh']) as submit, \
+             patch.object(v,'poll',side_effect=[1,4]) as poll, \
+             patch.object(g,'download',side_effect=lambda n,p,**kw:shutil.copyfile(self.film/f'{n}.mp4',p)):
+            with self.assertRaisesRegex(g.ShortVideo,'单独重试'):
+                run()
+            self.assertFalse((self.film/'task.json').exists())
+            self.assertFalse((self.film/'meta.json').exists())
+            run()
+            run()
+            self.assertEqual([c.args[0] for c in poll.call_args_list],['short','fresh'])
+            self.assertEqual(submit.call_count,2)
+
+    def test_protected_output(self):
+        for name in ['.', '..', '../img', r'..\img', str(self.film), 'NUL', 'host.']:
+            with self.subTest(name=name), self.assertRaisesRegex(SystemExit,'--name'):
+                self.invoke('--name', name, '--dry-run')
+        original = self.film / 'assets/clips/host/0001.jpg'
+        original.parent.mkdir(parents=True)
+        original.write_bytes(b'original')
+        with self.assertRaisesRegex(SystemExit,'不是数字人'):
+            self.invoke('--dry-run')
+        original.with_name('meta.json').write_text('{"workflow":"vidu-s3","shots":[]}')
+        counts = original.parent.parent / 'counts.json'
+        counts.write_text('{"host":1}')
+        with patch.object(g,'process_shot',return_value='bad'), \
+             patch.object(g,'extract_clip_frames',return_value=[original]), \
+             self.assertRaisesRegex(SystemExit,'抽帧不足'):
+            self.invoke('--offline')
+        self.assertEqual(original.read_bytes(),b'original')
+        with tempfile.TemporaryDirectory(dir=counts.parent) as stage:
+            ready = Path(stage)/'ready'
+            ready.mkdir()
+            (ready/'0001.jpg').write_bytes(b'new')
+            with patch.object(Path,'replace',side_effect=OSError('write failed')), self.assertRaises(OSError):
+                g.publish_frames(self.film,'host',ready,2)
+        self.assertEqual(original.read_bytes(),b'original')
+        self.assertEqual(json.loads(counts.read_text()),{'host':1})
+
+    def test_external_video_requires_explicit_import(self):
+        self.shots.write_text('[{"id":"manual","t0":0,"t1":3}]')
+        clip = self.film / 'host_gen/vidu-s3/manual/clip.mp4'
+        clip.parent.mkdir(parents=True)
+        clip.write_bytes(b'external')
+        with patch.object(g,'validate_video') as check:
+            with self.assertRaisesRegex(SystemExit,'import-clips'):
+                self.invoke('--offline','--dry-run')
+            self.invoke('--offline','--dry-run','--import-clips')
+            check.assert_called_once_with(clip,3)
+            clip.with_name('task.json').write_text('{}')
+            with self.assertRaisesRegex(SystemExit,'未完成'):
+                self.invoke('--offline','--dry-run','--import-clips')
+        self.http.assert_not_called()
+
+    def test_numeric_frame_order(self):
+        folder = self.film / 'frames'
+        def emit(*args,**kw):
+            for n in [10000,9999,1000,1001,999,10001]:
+                (folder / f'{n:04d}.jpg').touch()
+        with patch.object(subprocess,'run',side_effect=emit):
+            frames = g.extract_clip_frames('fixture',folder,30,64,64)
+        self.assertEqual([int(f.stem) for f in frames],[999,1000,1001,9999,10000,10001])
+
+    @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'ffmpeg required')
+    def test_short_video_with_long_audio_rejected_before_cache(self):
+        video = self.film / 'short.mp4'
+        subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=s=64x64:r=30:d=1',
+                        '-f','lavfi','-i','sine=duration=4','-c:v','mpeg4','-c:a','aac',str(video)],check=True)
+        self.assertAlmostEqual(g.ff_dur(video),4,places=1)
+        args = SimpleNamespace(redo=False,vidu_local='local',vidu_variant='mini')
+        with patch.object(v,'run_cli',side_effect=lambda *a:shutil.copyfile(video,a[-1])), \
+             self.assertRaisesRegex(RuntimeError,'视频轨道不足'):
+            g.vidu_clip({'id':'a','dur':4},self.film,None,None,{'prompt':'test'},args)
+        self.assertFalse((self.film / 'meta.json').exists())
+        self.assertFalse((self.film / 'clip.mp4').exists())
+
+    @unittest.skipUnless(shutil.which('node'), 'node required')
+    def test_exported_inputs_must_match(self):
+        film_js = self.film / 'film.js'
+        film_js.write_text('original')
+        with self.assertRaisesRegex(SystemExit,'旧版'):
+            self.invoke('--dry-run')
+        self.invoke('--shots',str(self.shots),'--dry-run')
+        js = """import {hostInputs} from './scripts/lib/host_shots.mjs';
+        console.log(JSON.stringify(hostInputs(process.argv[1])))"""
+        inputs = json.loads(subprocess.check_output(
+            ['node','--input-type=module','-e',js,str(self.film)],cwd=Path(g.__file__).parents[1]))
+        self.shots.write_text(json.dumps(dict(inputs=inputs,shots=[dict(t0=0,t1=5)])))
+        self.invoke('--dry-run')
+        for name in ['timeline.json','film.js','script.json']:
+            file = self.film/name
+            old = file.read_bytes() if file.exists() else None
+            file.write_bytes((old or b'{}') + b' ')
+            with self.subTest(name=name), self.assertRaisesRegex(SystemExit,'已过期'):
+                self.invoke('--dry-run')
+            if old is not None:
+                file.write_bytes(old)
+        self.http.assert_not_called()
 
     def test_boundaries(self):
         self.invoke('--dry-run')
@@ -157,7 +286,38 @@ class HostTests(unittest.TestCase):
             self.assertEqual([c.args[0] for c in poll.call_args_list], ['A', 'A', 'B'])
             self.assertTrue(submit.call_args.args[0].startswith('data:image/png;base64,'))
             self.assertTrue(submit.call_args.args[1].startswith('data:audio/wav;base64,'))
+            record = cache / 'a/meta.json'
+            saved_meta = record.read_bytes()
+            legacy = json.loads(saved_meta)
+            del legacy['source']
+            record.write_text(json.dumps(legacy))
+            self.invoke('--offline','--dry-run')
+            self.assertEqual(submit.call_count, 2)
+            record.write_bytes(saved_meta)
+            pending = cache / 'a/task.json'
+            pending.write_text('{}')
+            with self.assertRaisesRegex(SystemExit,'未完成'):
+                self.invoke('--offline','--dry-run')
+            pending.unlink()
+            with self.assertRaisesRegex(SystemExit,'不匹配'):
+                self.invoke('--offline','--prompt','changed')
+            original = self.image.read_bytes()
+            self.image.write_bytes(b'new portrait')
+            with self.assertRaisesRegex(SystemExit,'不匹配'):
+                self.invoke('--offline')
+            self.image.write_bytes(original)
+            timeline = self.film / 'timeline.json'
+            saved = timeline.read_bytes()
+            timeline.write_bytes(saved + b' ')
+            with self.assertRaisesRegex(SystemExit,'时间线或镜头位置'):
+                self.invoke('--offline')
+            timeline.write_bytes(saved)
+            (self.film / 'voice.wav').write_bytes(b'replaced')
+            with self.assertRaisesRegex(SystemExit,'已更换'):
+                self.invoke('--offline')
             (self.film / 'voice.wav').unlink()
+            with patch.object(g,'build_frames',side_effect=AssertionError('dry run must not publish')):
+                self.invoke('--offline','--dry-run')
             self.invoke('--offline')
         self.assertAlmostEqual(g.ff_dur(cache / 'a/audio.wav'), 16.25, places=2)
         self.assertAlmostEqual(g.ff_dur(cache / 'b/audio.wav'), 2, places=2)

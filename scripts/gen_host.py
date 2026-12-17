@@ -47,6 +47,9 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
+from contextlib import nullcontext
+from fractions import Fraction
 import time
 import urllib.error
 import urllib.request
@@ -71,6 +74,37 @@ VIDEO_EXT = re.compile(r'\.(mp4|mov|webm|m4v)(\?|#|$)', re.I)
 def ff_dur(path):
     return float(subprocess.check_output(
         ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(path)]))
+
+
+class ShortVideo(RuntimeError):
+    """视频可解码，但实际时长不足，重复查询同一任务无法补足。"""
+
+
+def validate_video(path, duration):
+    """容器可能有更长的音轨。按视频流时长和实际可解码帧数做双重检查。"""
+    try:
+        probe = subprocess.check_output([
+            'ffprobe', '-v', 'error', '-select_streams', 'v:0', '-count_frames',
+            '-show_entries', 'stream=duration,avg_frame_rate,nb_read_frames', '-of', 'json', str(path)])
+        stream = json.loads(probe)['streams'][0]
+        fps = float(Fraction(stream['avg_frame_rate']))
+        frames = int(stream['nb_read_frames'])
+        seconds = float(stream['duration'])
+        if fps <= 0 or frames <= 0 or not math.isfinite(seconds) or seconds <= 0:
+            raise ValueError
+    except (subprocess.CalledProcessError, KeyError, IndexError, ValueError, ZeroDivisionError) as exc:
+        raise RuntimeError(f'{path.name} 缺少可用视频轨道或无法读取帧数') from exc
+    if min(seconds, frames / fps) + min(.15, 1 / fps) + 1e-6 < duration:
+        raise ShortVideo(f'视频轨道不足，实际 {seconds:.3f}s、{frames} 帧，预期 {duration:.3f}s')
+
+
+def validate_result(path, duration, marker):
+    try:
+        validate_video(path, duration)
+    except ShortVideo as exc:
+        # 仅明确时长不足时结束这次任务。下载中断、无法探测等仍保留编号。
+        marker.unlink(missing_ok=True)
+        raise ShortVideo(f'{exc}。重跑原命令可单独重试此镜，重新提交可能计费') from None
 
 
 def sha256(path):
@@ -99,33 +133,30 @@ def workflow_name():
     return os.environ.get('AUTODL_WORKFLOW', 'minimax_h3_zm_u24').strip() or 'minimax_h3_zm_u24'
 
 
-def auth_headers(extra=None):
-    headers = {'User-Agent': 'wallstreet-explainer', 'Accept': 'application/json'}
-    key = os.environ.get('AUTODL_API_KEY', '').strip()
-    if key:
-        headers['Authorization'] = key   # AutoDL 文档：Authorization: 您的Token令牌（不是 Bearer）
-    if extra:
-        headers.update(extra)
-    return headers
+def request_signature(value):
+    """缓存只记地址摘要，避免把带签名的远程素材 URL 落盘。"""
+    return hashlib.sha256(value.encode('utf-8')).hexdigest()
 
 
 def request_json(url, body=None, timeout=120):
     data = None
-    headers = auth_headers()
+    headers = {'User-Agent': 'wallstreet-explainer', 'Accept': 'application/json'}
     method = 'GET'
     if body is not None:
         data = json.dumps(body, ensure_ascii=False).encode('utf-8')
         headers['Content-Type'] = 'application/json'
         method = 'POST'
     req = urllib.request.Request(url, data=data, method=method, headers=headers)
+    key = os.environ.get('AUTODL_API_KEY', '').strip()
+    if key:
+        req.add_unredirected_header('Authorization', key)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             text = r.read().decode('utf-8', 'replace')
     except urllib.error.HTTPError as e:
-        text = e.read().decode('utf-8', 'replace')
-        raise RuntimeError(f'HTTP {e.code}：{text[:1200]}')
+        raise RuntimeError(f'AutoDL HTTP {e.code}：{e.reason}') from None
     except urllib.error.URLError as e:
-        raise RuntimeError(f'连不上 {url}：{e.reason}')
+        raise RuntimeError(f'AutoDL 连接失败：{e.reason}') from None
     try:
         return json.loads(text), text
     except json.JSONDecodeError:
@@ -222,9 +253,12 @@ def upload_file(path, cache):
     if cmd:
         quote = (lambda s: '"' + str(s).replace('"', '\\"') + '"') if os.name == 'nt' else shlex.quote
         full = cmd.replace('{path}', quote(path)) if '{path}' in cmd else f'{cmd} {quote(path)}'
-        res = subprocess.run(full, shell=True, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=900)
+        env = {k: v for k, v in os.environ.items()
+               if k.upper() not in {'AUTODL_API_KEY', 'TOKEN_PLAN_API_KEY', 'VIDU_API_KEY'}}
+        res = subprocess.run(full, shell=True, capture_output=True, text=True, encoding='utf-8',
+                             errors='replace', timeout=900, env=env)
         if res.returncode != 0:
-            raise SystemExit(f'素材上传命令失败（{res.returncode}）：{res.stderr.strip()[:500]}')
+            raise SystemExit(f'素材上传命令失败（{res.returncode}）')
         url = looks_like_url(res.stdout)
     elif endpoint:
         boundary = '----wallstreet' + uuid.uuid4().hex
@@ -233,13 +267,16 @@ def upload_file(path, cache):
         body += f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{path.name}"\r\nContent-Type: {ctype}\r\n\r\n'.encode('utf-8')
         body += path.read_bytes()
         body += f'\r\n--{boundary}--\r\n'.encode('utf-8')
-        headers = auth_headers({'Content-Type': f'multipart/form-data; boundary={boundary}'})
+        headers = {'Content-Type': f'multipart/form-data; boundary={boundary}'}
         req = urllib.request.Request(endpoint, data=bytes(body), method='POST', headers=headers)
+        upload_key = os.environ.get('AUTODL_UPLOAD_AUTHORIZATION', '').strip()
+        if upload_key:
+            req.add_unredirected_header('Authorization', upload_key)
         try:
             with urllib.request.urlopen(req, timeout=600) as r:
                 url = looks_like_url(r.read().decode('utf-8', 'replace'))
         except urllib.error.HTTPError as e:
-            raise SystemExit(f'素材上传失败 HTTP {e.code}：{e.read().decode("utf-8", "replace")[:800]}')
+            raise SystemExit(f'素材上传失败 HTTP {e.code}：{e.reason}') from None
         except urllib.error.URLError as e:
             raise SystemExit(f'素材上传连不上：{e.reason}')
     else:
@@ -324,6 +361,10 @@ FAIL_WORDS = ('fail', 'error', 'cancel', 'timeout', 'reject')
 DONE_WORDS = ('success', 'succeed', 'complete', 'done', 'finish')
 
 
+class TaskFailed(RuntimeError):
+    """明确失败的任务不可续查。断网或等待超时仍保留任务。"""
+
+
 def poll_result(out_dir, task_id, timeout, interval):
     wf = workflow_name()
     tpl = os.environ.get('AUTODL_RESULT_URL', '').strip()
@@ -346,19 +387,18 @@ def poll_result(out_dir, task_id, timeout, interval):
             if url_found and VIDEO_EXT.search(url_found):
                 return url_found
         else:
-            (out_dir / 'result.json').write_text(json.dumps(res, ensure_ascii=False, indent=1), 'utf-8')
-            video = find_video_url(res)
-            if video:
-                return video
             statuses = find_statuses(res)
             st = statuses[0] if statuses else None
             if st and st != last_status:
                 print(f'  状态：{st}')
                 last_status = st
             if st and any(w in st for w in FAIL_WORDS):
-                raise RuntimeError(f'任务失败：{json.dumps(res, ensure_ascii=False)[:1000]}')
+                raise TaskFailed(f'AutoDL 任务 {task_id} 已失败（{st}），修正后重跑可重新提交')
+            video = find_video_url(res)
+            if video:
+                return video
             if st and any(w in st for w in DONE_WORDS):
-                raise RuntimeError(f'任务状态是 {st} 但返回里没有视频 URL，检查 {out_dir / "result.json"}')
+                raise RuntimeError(f'任务 {task_id} 状态为 {st}，但未返回视频 URL')
         time.sleep(interval)
     raise RuntimeError(f'等待超时（{timeout:.0f} 秒）：task_id={task_id}，可以再跑一次接着查')
 
@@ -395,14 +435,11 @@ def slice_audio(track, t0, dur, dst):
 
 
 def extract_clip_frames(clip, frames_dir, fps, width, height):
-    if frames_dir.exists():
-        for p in frames_dir.glob('*.jpg'):
-            p.unlink()
-    frames_dir.mkdir(parents=True, exist_ok=True)
+    frames_dir.mkdir(parents=True, exist_ok=False)
     vf = f'fps={fps},scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}'
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(clip), '-vf', vf, '-q:v', '2',
                     str(frames_dir / '%04d.jpg')], check=True)
-    frames = sorted(frames_dir.glob('*.jpg'))
+    frames = sorted(frames_dir.glob('*.jpg'), key=lambda frame: int(frame.stem))
     if not frames:
         raise SystemExit(f'从 {clip} 里没抽出画面：检查生成视频能不能用 ffprobe 打开')
     return frames
@@ -425,6 +462,7 @@ def vidu_clip(shot, out_dir, image, audio, meta, args):
     done = out_dir / 'meta.json'
     if not args.redo and clip.is_file() and done.is_file() and not pending.exists():
         if json.loads(done.read_text('utf-8'))['request'] == meta:
+            validate_result(clip, shot['dur'], done)
             print(f"{shot['id']}：复用 Vidu 视频")
             return clip
     task_id = None
@@ -442,11 +480,13 @@ def vidu_clip(shot, out_dir, image, audio, meta, args):
             draft = out_dir / 'task.tmp'
             draft.write_text(json.dumps({'task_id': task_id, 'request': meta}), 'utf-8')
             draft.replace(pending)
-        url = vidu.poll(task_id, args.timeout, args.poll)
+        try:
+            url = vidu.poll(task_id, args.timeout, args.poll)
+        except vidu.TaskFailed:
+            pending.unlink(missing_ok=True)
+            raise
         download(url, tmp, open_url=vidu.open_url)
-    actual = ff_dur(tmp)
-    if not math.isfinite(actual) or actual <= 0 or actual + .15 < shot['dur']:
-        raise RuntimeError(f"视频时长 {actual:.3f}s 不足，预期 {shot['dur']:.3f}s，请检查生成结果")
+    validate_result(tmp, shot['dur'], pending)
     done.unlink(missing_ok=True)
     tmp.replace(clip)
     done.write_text(json.dumps({'request': meta, 'task_id': task_id}, ensure_ascii=False, indent=1), 'utf-8')
@@ -454,31 +494,93 @@ def vidu_clip(shot, out_dir, image, audio, meta, args):
     return clip
 
 
+def offline_source(shot, timeline_sha, audio_sources):
+    # 声音按整条时间线合成。只校验本镜覆盖的配音，避免其他镜头换音时误报。
+    return {'timeline_sha': timeline_sha, 't0': shot['t0'], 't1': shot['t1'],
+            'voices': {name: digest for name, a, b, digest in audio_sources
+                       if a < shot['t1'] and b > shot['t0']}}
+
+
+def remember_source(clip, source):
+    meta = clip.with_name('meta.json')
+    record = json.loads(meta.read_text('utf-8'))
+    if record.get('source') != source:
+        record['source'] = source
+        temp = meta.with_suffix('.tmp')
+        temp.write_text(json.dumps(record, ensure_ascii=False, indent=1), 'utf-8')
+        temp.replace(meta)
+
+
+def offline_clip(clip, shot, request, film, voice_track):
+    sid = shot['id']
+    meta = clip.with_name('meta.json')
+    if not meta.is_file():
+        raise SystemExit(f'{sid}：缺少生成记录，无法确认离线视频对应的配音')
+    record = json.loads(meta.read_text('utf-8'))
+    if record.get('request') != request:
+        raise SystemExit(f'{sid}：离线视频与当前形象图、配音或生成参数不匹配')
+    current = shot.get('source')
+    previous = record.get('source')
+    if not current:
+        raise SystemExit(f'{sid}：无法确认当前配音来源')
+    if previous is None:
+        # 旧版没有记录时间线摘要。仅在临时目录还原音轨，核实旧请求的切片哈希。
+        if not voice_track.exists():
+            timeline = json.loads((film / 'timeline.json').read_text('utf-8-sig'))
+            build_voice_track(film, timeline, voice_track)
+        check = voice_track.with_name('slice.wav')
+        slice_audio(voice_track, shot['t0'], shot['dur'], check)
+        if sha256(check) != request['audio_sha']:
+            raise SystemExit(f'{sid}：旧版缓存的配音与当前时间线不匹配')
+    else:
+        if any(previous.get(k) != current[k] for k in ('timeline_sha', 't0', 't1')):
+            raise SystemExit(f'{sid}：时间线或镜头位置已变更，不能复用旧视频')
+        # 原始分句允许归档，此时仍需核对生成时保存的切片 audio.wav 和时间线。
+        for name, digest in current['voices'].items():
+            if digest is not None and previous.get('voices', {}).get(name) != digest:
+                raise SystemExit(f'{sid}：配音 {name} 已更换，不能复用旧视频')
+    validate_video(clip, shot['dur'])
+    print(f'{sid}：离线校验通过，使用 {clip}')
+    return clip
+
+
 def process_shot(shot, *, film, host_root, voice_track, image_path, image_sha, resolution, orientation,
                  default_prompt, seed, args, upload_cache):
     sid = shot['id']
     out_dir = host_root / sid
-    out_dir.mkdir(parents=True, exist_ok=True)
+    if not args.offline:
+        out_dir.mkdir(parents=True, exist_ok=True)
     clip = out_dir / 'clip.mp4'
     audio = out_dir / 'audio.wav'
     if args.offline:
+        if (out_dir / 'task.json').exists():
+            raise SystemExit(f'{sid}：存在未完成的生成任务，不能离线复用旧视频')
         if not clip.is_file():
-            raise SystemExit(f'--offline：缺少 {clip}（请放入已有视频，或去掉 --offline 调接口）')
-        print(f'{sid}：离线使用已有 {clip}')
-        return clip
-    slice_audio(voice_track, shot['t0'], shot['dur'], audio)
+            raise SystemExit(f'--offline：缺少 {clip}')
+        if not audio.is_file() and not (out_dir / 'meta.json').exists() and getattr(args, 'import_clips', False):
+            validate_video(clip, shot['dur'])
+            print(f'{sid}：使用手动导入的片段，无法核验其配音与形象来源')
+            return clip
+        if not audio.is_file():
+            raise SystemExit(f'{sid}：缺少生成时的音频切片，无法核对离线视频。手工提供的视频请明确使用 --offline --import-clips')
+    else:
+        slice_audio(voice_track, shot['t0'], shot['dur'], audio)
     prompt = shot.get('prompt') or default_prompt
     if args.provider == 'vidu':
         meta = {'provider': vidu.MODEL, 'image_sha': image_sha, 'audio_sha': sha256(audio),
                 'duration': shot['dur'], 'orientation': orientation, 'resolution': resolution}
         if args.vidu_local:
             meta.update(variant=args.vidu_variant, prompt=prompt)
+        else:
+            meta.update(endpoint=vidu.base_url(), actions=shot['actions'])
+        if args.offline:
+            return offline_clip(clip, shot, meta, film, voice_track)
+        if args.vidu_local:
             padded = out_dir / 'padded.wav'
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(audio), '-af', 'apad',
                             '-t', str(vidu.cli_duration(shot['dur'])), str(padded)], check=True)
             audio = padded
         else:
-            meta.update(endpoint=vidu.base_url(), actions=shot['actions'])
             if shot['dur'] < 1 and shot['actions']:
                 padded = out_dir / 'padded.wav'
                 subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(audio), '-af', 'apad',
@@ -494,8 +596,18 @@ def process_shot(shot, *, film, host_root, voice_track, image_path, image_sha, r
             return vidu_clip(shot, out_dir, image_path, audio, meta, args)
         except (RuntimeError, OSError, ValueError, subprocess.CalledProcessError) as e:
             raise SystemExit(f'{sid}：Vidu 生成失败：{vidu.safe_message(e)}') from None
+    wf = workflow_name()
+    submit_url = os.environ.get('AUTODL_SUBMIT_URL', '').strip() or \
+        f'{base_url()}/api/v1/comfyui/comfyui_workflow/{wf}'
+    result_url = os.environ.get('AUTODL_RESULT_URL', '').strip() or \
+        f'{base_url()}/api/v1/comfyui/comfyui_workflow/result/{{task_id}}'
+    remote_image = os.environ.get('AUTODL_IMAGE_URL', '').strip()
     req_meta = {
-        'image_sha': image_sha,
+        'workflow': wf,
+        'submit_sha': request_signature(submit_url),
+        'result_sha': request_signature(result_url),
+        'image_sha': request_signature(remote_image) if remote_image else image_sha,
+        'image_source': 'url' if remote_image else 'file',
         'audio_sha': sha256(audio),
         'prompt': prompt,
         'resolution': resolution,
@@ -503,16 +615,19 @@ def process_shot(shot, *, film, host_root, voice_track, image_path, image_sha, r
         'duration': max(1, min(15, int(math.ceil(shot['dur'] - 1e-9)))),
         'seed': seed,
     }
+    if args.offline:
+        return offline_clip(clip, shot, req_meta, film, voice_track)
     meta_path = out_dir / 'meta.json'
-    if not args.redo and clip.exists() and meta_path.exists():
+    task_path = out_dir / 'task.json'
+    if not args.redo and clip.exists() and meta_path.exists() and not task_path.exists():
         try:
             old = json.loads(meta_path.read_text('utf-8'))
         except Exception:
             old = {}
         if old.get('request') == req_meta:
+            validate_result(clip, shot['dur'], meta_path)
             print(f'{sid}：参数没变，复用 {clip.name}')
             return clip
-    task_path = out_dir / 'task.json'
     task_id = None
     if not args.redo and task_path.exists():
         try:
@@ -534,31 +649,32 @@ def process_shot(shot, *, film, host_root, voice_track, image_path, image_sha, r
         }
         if seed is not None:
             body['seed'] = seed
-        wf = workflow_name()
-        submit_url = os.environ.get('AUTODL_SUBMIT_URL', '').strip() or \
-            f'{base_url()}/api/v1/comfyui/comfyui_workflow/{wf}'
         print(f'{sid}：{shot["t0"]:.2f}–{shot["t1"]:.2f} 秒（{shot["dur"]:.2f}s）→ duration={req_meta["duration"]} / {resolution}')
         try:
             res, text = request_json(submit_url, body, timeout=300)
         except Exception as e:
             raise SystemExit(f'{sid}：提交失败：{e}')
-        (out_dir / 'submit.json').write_text(
-            json.dumps({'url': submit_url, 'request': body, 'response': res if res is not None else text},
-                       ensure_ascii=False, indent=1), 'utf-8')
         task_id = find_task_id(res) if res is not None else None
         if not task_id:
             url_found = looks_like_url(text)
             if url_found and VIDEO_EXT.search(url_found):
                 tmp = out_dir / 'clip.part.mp4'
                 download(url_found, tmp)
+                validate_video(tmp, shot['dur'])
                 tmp.replace(clip)
-                meta_path.write_text(json.dumps({'request': req_meta, 'video_url': url_found}, ensure_ascii=False, indent=1), 'utf-8')
+                meta_path.write_text(json.dumps({'request': req_meta}, ensure_ascii=False, indent=1), 'utf-8')
+                task_path.unlink(missing_ok=True)
                 return clip
-            raise SystemExit(f'{sid}：提交响应里没有 task_id：{text[:1200]}（原文在 {out_dir / "submit.json"}）')
-        task_path.write_text(json.dumps({'task_id': task_id, 'request': req_meta, 'body': body}, ensure_ascii=False, indent=1), 'utf-8')
+            raise SystemExit(f'{sid}：AutoDL 提交响应里没有 task_id，请检查工作流和账户状态')
+        draft = out_dir / 'task.tmp'
+        draft.write_text(json.dumps({'task_id': task_id, 'request': req_meta}, ensure_ascii=False, indent=1), 'utf-8')
+        draft.replace(task_path)
         print(f'  task_id={task_id}')
     try:
         video_url = poll_result(out_dir, task_id, args.timeout, args.poll)
+    except TaskFailed as e:
+        task_path.unlink(missing_ok=True)
+        raise SystemExit(f'{sid}：{e}') from None
     except Exception as e:
         raise SystemExit(f'{sid}：{e}')
     print('  视频好了，下载中…')
@@ -567,12 +683,106 @@ def process_shot(shot, *, film, host_root, voice_track, image_path, image_sha, r
         download(video_url, tmp)
     except Exception as e:
         raise SystemExit(f'{sid}：下载视频失败：{e}')
+    validate_result(tmp, shot['dur'], task_path)
     tmp.replace(clip)
-    meta_path.write_text(json.dumps({'request': req_meta, 'task_id': task_id, 'video_url': video_url},
+    meta_path.write_text(json.dumps({'request': req_meta, 'task_id': task_id},
                                     ensure_ascii=False, indent=1), 'utf-8')
     if task_path.exists():
         task_path.unlink()
     return clip
+
+
+def check_shot_inputs(film, raw, manual):
+    inputs = raw.get('inputs') if isinstance(raw, dict) else None
+    refresh = '请重新运行 render.mjs --dir <片目录> --host-shots'
+    if inputs is None:
+        # 显式 --shots 可以传用户手写的时间段，独立分段任务也可以没有 film.js。
+        if not manual and any((film / name).exists() for name in ('film.js', 'script.json', 'index.html')):
+            raise SystemExit(f'旧版出镜清单缺少输入校验信息，{refresh}')
+        return
+    if not isinstance(inputs, dict) or not {'timeline.json', 'film.js', 'script.json'} <= inputs.keys():
+        raise SystemExit(f'出镜清单输入校验信息不完整，{refresh}')
+    for name, expected in inputs.items():
+        source = (film / name).resolve()
+        if not source.is_relative_to(film):
+            raise SystemExit('出镜清单引用了片目录以外的输入')
+        actual = sha256(source) if source.is_file() else None
+        if actual != expected:
+            raise SystemExit(f'出镜清单已过期，{name} 已改动，{refresh}')
+
+
+def frame_target(film, name):
+    if (not re.fullmatch(r'[\w-]+(?:[ .][\w-]+)*', name) or
+            re.fullmatch(r'(?i)(?:con|prn|aux|nul|com\d|lpt\d)(?:\..*)?', name)):
+        raise SystemExit('--name 只能是单个帧目录名，例如 host')
+    dest = film / 'assets' / 'clips' / name
+    if dest.is_symlink() or dest.resolve() != dest:
+        raise SystemExit('帧目录不能通过链接指向其他位置')
+    if dest.exists():
+        meta = dest / 'meta.json'
+        if not dest.is_dir() or any(f.is_symlink() or not f.is_file() or
+                (f != meta and not re.fullmatch(r'\d{4,}\.jpg', f.name)) for f in dest.iterdir()):
+            raise SystemExit(f'{dest} 含有其他素材，请另选 --name')
+        if any(dest.iterdir()):
+            info = json.loads(meta.read_text('utf-8')) if meta.is_file() else {}
+            if not isinstance(info, dict) or not info.get('workflow') or not isinstance(info.get('shots'), list):
+                raise SystemExit(f'{dest} 不是数字人生成目录，请另选 --name')
+    return dest
+
+
+def build_frames(stage, out_dir, clips, shots, fps, width, height, total, cx, face_y, orientation, workflow):
+    out_dir.mkdir()
+    placement = {}
+    for s in shots:
+        clip = clips[s['id']]
+        frames_dir = stage / ('frames-' + s['id'])
+        frames = extract_clip_frames(clip, frames_dir, fps, width, height)
+        need = s['g1'] - s['g0'] + 1
+        if len(frames) + 1 < need:
+            raise SystemExit(f'{s["id"]} 抽帧不足，实际 {len(frames)} 帧，需要 {need} 帧，保留原有画面')
+        if len(frames) < need:
+            print(f'  提示：{s["id"]} 生成视频只抽到 {len(frames)} 帧，需要 {need} 帧，后面用最后一帧顶住')
+        for k in range(need):
+            g = s['g0'] + k
+            placement[g] = frames[min(k, len(frames) - 1)]
+    first_g = min(placement)
+    last = placement[first_g]
+    for g in range(1, total + 1):
+        if g in placement:
+            last = placement[g]
+        link_or_copy(last, out_dir / f'{g:04d}.jpg')
+    meta_out = {
+        'w': width, 'h': height, 'cx': cx, 'faceY': face_y, 'orientation': orientation,
+        'workflow': workflow, 'shots': [
+            {'id': s['id'], 't0': round(s['t0'], 3), 't1': round(s['t1'], 3), 'host': s['host']} for s in shots],
+    }
+    (out_dir / 'meta.json').write_text(json.dumps(meta_out, ensure_ascii=False, indent=1), 'utf-8')
+
+
+def publish_frames(film, name, ready, total):
+    # 同盘重命名。留在临时目录外的备份只在画面和 counts 都发布成功后清理。
+    dest = frame_target(film, name)
+    counts_path = dest.parent / 'counts.json'
+    counts = json.loads(counts_path.read_text('utf-8')) if counts_path.exists() else {}
+    counts[name] = total
+    draft = ready.parent / 'counts.json'
+    draft.write_text(json.dumps(counts, ensure_ascii=False, indent=1), 'utf-8')
+    backup = dest.with_name('.host-backup-' + uuid.uuid4().hex)
+    if dest.exists():
+        dest.rename(backup)
+    try:
+        ready.rename(dest)
+        try:
+            draft.replace(counts_path)
+        except BaseException:
+            dest.rename(ready)
+            raise
+    except BaseException:
+        if backup.exists():
+            backup.rename(dest)
+        raise
+    if backup.exists():
+        shutil.rmtree(backup)
 
 
 def main():
@@ -594,17 +804,28 @@ def main():
     parser.add_argument('--face-y', type=float, default=None, help='竖屏 meta：脸的中心 y（默认高 * 0.31）')
     parser.add_argument('--poll', type=float, default=5.0)
     parser.add_argument('--timeout', type=float, default=1800.0)
-    parser.add_argument('--redo', action='store_true')
+    parser.add_argument('--redo', action='store_true', help='强制重做清单内全部镜头，可能再次扣费。重试失败镜头请直接重跑原命令')
     parser.add_argument('--offline', action='store_true', help='只抽取已有视频帧，Vidu 云端缓存位于 host_gen/vidu-s3/<镜头>/clip.mp4')
+    parser.add_argument('--import-clips', action='store_true', help='搭配 --offline，仅允许手工导入没有生成记录和音频切片的外部视频')
     parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args()
 
+    if args.import_clips and not args.offline:
+        parser.error('--import-clips 仅适用于 --offline')
     film = args.film.resolve()
+    out_dir = frame_target(film, args.name)
     timeline_path = film / 'timeline.json'
     if not timeline_path.exists():
         raise SystemExit(f'找不到 {timeline_path}：先在片目录里建 timeline.json（temp_voice.py 或 timeline_stub.mjs）')
-    timeline = json.loads(timeline_path.read_text('utf-8-sig'))
+    timeline_bytes = timeline_path.read_bytes()
+    timeline = json.loads(timeline_bytes.decode('utf-8-sig'))
+    if timeline.get('script_sha256'):
+        script = film / 'script.json'
+        if not script.is_file() or sha256(script) != timeline['script_sha256']:
+            raise SystemExit('文案与配音时间线不一致，请先重跑 temp_voice.py，再导出 --host-shots')
     fps = args.fps or timeline.get('fps') or 30
+    if not math.isfinite(fps) or fps <= 0:
+        parser.error('fps 必须为正数')
     duration = float(timeline.get('duration') or 0)
     if duration <= 0:
         raise SystemExit('timeline.json 的 duration 不对')
@@ -644,6 +865,7 @@ def main():
     if not shots_path.exists():
         raise SystemExit(f'找不到 {shots_path}：先跑 node scripts/render.mjs --dir "{film}" --host-shots')
     raw = json.loads(shots_path.read_text('utf-8-sig'))
+    check_shot_inputs(film, raw, args.shots is not None)
     raw_shots = raw.get('shots') if isinstance(raw, dict) else raw
     if not raw_shots:
         print('host_shots.json 里没有她出镜的镜头：不用生成数字人')
@@ -683,7 +905,7 @@ def main():
         if b['t0'] < a['t1'] - 1e-3:
             raise SystemExit(f'出镜镜头重叠了：{a["id"]} 到 {a["t1"]:.2f} 秒，{b["id"]} 从 {b["t0"]:.2f} 秒开始')
     for index, s in enumerate(shots):
-        if args.provider == 'vidu' and not args.vidu_local and not args.offline:
+        if args.provider == 'vidu' and not args.vidu_local:
             try:
                 s['actions'] = [] if args.auto_motion else host_motion.plan(
                     s, timeline.get('beats') or [], index, s['prompt'])
@@ -699,7 +921,7 @@ def main():
     print(f'片子：{film}  数字人：{workflow}')
     print(f'方向：{orientation}（{width}×{height}） 分辨率档：{resolution}  fps：{fps}  总帧数：{total}')
     print(f'她出镜的镜头：{len(shots)} 个（逐镜生成，不生成整条视频）')
-    if args.provider == 'vidu' and not args.vidu_local and not args.offline:
+    if args.provider == 'vidu' and not args.vidu_local:
         print('动作：平台自动生成' if args.auto_motion else '动作：按镜头提交表演时间轴（--dry-run 预览）')
     for s in shots:
         print(f'  {s["id"]:<8} {s["t0"]:6.2f}–{s["t1"]:6.2f}  {s["dur"]:5.2f}s  {str(s["host"]):<8} {s["says"][:26]}')
@@ -712,8 +934,9 @@ def main():
                    if not b.get('wav') or not (film / b['wav']).is_file()]
         if missing:
             print(f'提示：缺 {len(missing)} 个配音文件（先跑 temp_voice.py）：{missing[:3]}')
-        print('（--dry-run：没有上传、没有调接口、没有写帧）')
-        return
+        if not args.offline:
+            print('（--dry-run：没有上传、没有调接口、没有写帧）')
+            return
 
     host_root = film / 'host_gen'
     if args.provider == 'vidu':
@@ -725,51 +948,42 @@ def main():
             else:
                 vidu.api_key()
                 vidu.base_url()
-    host_root.mkdir(parents=True, exist_ok=True)
+    timeline_sha = hashlib.sha256(timeline_bytes).hexdigest()
+    audio_sources = []
+    for beat in timeline.get('beats', []):
+        name = beat.get('wav')
+        if name:
+            wav = film / name
+            audio_sources.append((name, beat['start'], beat['end'], sha256(wav) if wav.is_file() else None))
     voice_track = host_root / 'voice_track.wav'
     if not args.offline:
+        host_root.mkdir(parents=True, exist_ok=True)
         print('合成配音轨…')
         build_voice_track(film, timeline, voice_track)
     image_sha = sha256(image)
     upload_cache = {}
     clips = {}
-    for s in shots:
-        clips[s['id']] = process_shot(
-            s, film=film, host_root=host_root, voice_track=voice_track, image_path=image,
-            image_sha=image_sha, resolution=resolution, orientation=orientation,
-            default_prompt=args.prompt, seed=args.seed, args=args, upload_cache=upload_cache)
+    with tempfile.TemporaryDirectory() if args.offline else nullcontext() as temp_audio:
+        if args.offline:
+            voice_track = Path(temp_audio) / 'offline.wav'
+        for s in shots:
+            s['source'] = offline_source(s, timeline_sha, audio_sources)
+            clips[s['id']] = process_shot(
+                s, film=film, host_root=host_root, voice_track=voice_track, image_path=image,
+                image_sha=image_sha, resolution=resolution, orientation=orientation,
+                default_prompt=args.prompt, seed=args.seed, args=args, upload_cache=upload_cache)
+            if not args.offline:
+                remember_source(clips[s['id']], s['source'])
 
-    out_dir = film / 'assets' / 'clips' / args.name
-    out_dir.mkdir(parents=True, exist_ok=True)
-    for old in out_dir.glob('*.jpg'):
-        old.unlink()
-    placement = {}
-    for s in shots:
-        clip = clips[s['id']]
-        frames_dir = host_root / s['id'] / 'frames'
-        frames = extract_clip_frames(clip, frames_dir, fps, width, height)
-        need = s['g1'] - s['g0'] + 1
-        if len(frames) < need:
-            print(f'  提示：{s["id"]} 生成视频只抽到 {len(frames)} 帧，需要 {need} 帧，后面用最后一帧顶住')
-        for k in range(need):
-            g = s['g0'] + k
-            placement[g] = frames[min(k, len(frames) - 1)]
-    first_g = min(placement)
-    last = placement[first_g]
-    for g in range(1, total + 1):
-        if g in placement:
-            last = placement[g]
-        link_or_copy(last, out_dir / f'{g:04d}.jpg')
-    meta_out = {
-        'w': width, 'h': height, 'cx': cx, 'faceY': face_y, 'orientation': orientation,
-        'workflow': workflow, 'shots': [
-            {'id': s['id'], 't0': round(s['t0'], 3), 't1': round(s['t1'], 3), 'host': s['host']} for s in shots],
-    }
-    (out_dir / 'meta.json').write_text(json.dumps(meta_out, ensure_ascii=False, indent=1), 'utf-8')
-    counts_path = film / 'assets' / 'clips' / 'counts.json'
-    counts = json.loads(counts_path.read_text('utf-8')) if counts_path.exists() else {}
-    counts[args.name] = total
-    counts_path.write_text(json.dumps(counts, ensure_ascii=False, indent=1), 'utf-8')
+    if args.dry_run:
+        print('离线检查完成，没有上传、没有调接口、没有写帧')
+        return
+    out_dir.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out_dir.parent, prefix='.host-stage-') as temp:
+        stage = Path(temp)
+        ready = stage / 'ready'
+        build_frames(stage, ready, clips, shots, fps, width, height, total, cx, face_y, orientation, workflow)
+        publish_frames(film, args.name, ready, total)
     cut_box = film / 'assets' / 'cut' / args.name / 'box.json'
     if cut_box.exists():
         print('提示：已有 assets/cut/host/box.json（旧抠像），kit/vert.js 会优先用它记录的尺寸；尺寸不一致就删掉旧的 box.json 再重跑')
