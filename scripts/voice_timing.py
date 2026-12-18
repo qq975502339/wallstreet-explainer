@@ -1,46 +1,6 @@
 """配音时间戳与经过 FFmpeg 裁静音的单声道 WAV 对齐。"""
-import base64
 import difflib
-import json
-import math
 import wave
-
-
-def read_stream(lines):
-    """按顺序合并 SSE 音频块。部分服务会在多个事件里重复同一句的时间戳。"""
-    chunks = bytearray()
-    stamps = {}
-    stopped = False
-    for line in lines:
-        if not line.startswith(b'data:'):
-            continue
-        raw = line[5:].strip()
-        if raw == b'[DONE]':
-            break
-        event = json.loads(raw)
-        if event.get('code'):
-            raise SystemExit(f"千问流式合成失败：{event['code']}")
-        output = event.get('output') or {}
-        data = (output.get('audio') or {}).get('data')
-        if data:
-            chunks.extend(base64.b64decode(data.split(',', 1)[-1], validate=True))
-        sentence = output.get('sentence') or {}
-        for item in sentence.get('words') or []:
-            if not isinstance(item, dict):
-                continue
-            try:
-                word = str(item['text'])
-                start, end = float(item['begin_time']) / 1000, float(item['end_time']) / 1000
-            except (KeyError, TypeError, ValueError):
-                continue
-            if word.strip() and 0 <= start < end and math.isfinite(end):
-                stamps[sentence.get('index'), start, word] = [word, start, end]
-        if output.get('finish_reason') == 'stop':
-            stopped = True
-            break
-    if not stopped or not chunks:
-        raise SystemExit('千问音频流没有完整结束，请稍后重试')
-    return chunks, list(stamps.values())
 
 
 def usable(words, caption, duration):

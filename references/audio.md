@@ -1,5 +1,5 @@
 # 声音
-> **当前默认配音为豆包语音合成 3.0。** 新片使用 `"tts": "doubao"`，默认音色为 `multi_female_tuanzi_v3_uranus_bigtts`。旧的 `qwen` 配置会自动映射到豆包。配置见 [火山服务配置](volc-media.md)。
+> **当前默认配音为豆包语音合成 3.0。** 新片使用 `"tts": "doubao"`，默认音色为 `multi_female_tuanzi_v3_uranus_bigtts`。配置见 [火山服务配置](volc-media.md)。
 
 
 ## 文案（配音之前）

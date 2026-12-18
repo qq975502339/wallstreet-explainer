@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """临时配音 + 时间线：script.json → voice/<id>.wav + timeline.json（画面全部挂在这份时间线的字上）
-默认使用豆包语音合成 3.0 按量接口，旧 qwen 参数自动映射到 doubao。
+默认使用豆包语音合成 3.0 按量接口。
 
 配音一律：切首尾静音、原速（不用 atempo 事后加速——切掉静音后再加速会很急促）。句间停顿只由 gap 决定。
 显式设置 "tts": "edge" 可使用 edge-tts。豆包优先用原生字词时间戳，缺失时使用 faster-whisper 或有声区间估时。
@@ -39,17 +39,14 @@ S = json.loads(script_bytes.decode('utf-8-sig'))
 REDO, ASR = '--redo' in sys.argv, '--asr' in sys.argv
 _voice0 = str(S.get('voice') or '')
 PROVIDER = str(S.get('tts') or 'doubao').strip().lower()
-if PROVIDER == 'qwen':
-    print('旧配置 tts=qwen 已迁移至按量计费的豆包 Seed TTS 3.0，不再调用千问。', file=sys.stderr)
-    PROVIDER = 'doubao'
 if PROVIDER not in ('edge', 'doubao'):
     sys.exit(f"script.json 的 tts 只能是 'edge' 或 'doubao'，现在是 {PROVIDER}")
 VOICE = _voice0.strip()
 if PROVIDER == 'doubao':
-    if not VOICE or VOICE.lower().endswith('neural') or VOICE.lower().startswith(('longan', 'qwen')):
+    if not VOICE or VOICE.lower().endswith('neural'):
         VOICE = os.getenv('ARK_TTS_SPEAKER', '').strip() or volc_media.DEFAULT_SPEAKER
     VOICE = volc_media.speaker_id(VOICE)
-elif not VOICE or VOICE.endswith('_bigtts') or VOICE.startswith(('longan', 'qwen', 'zh_female_', 'zh_male_')):
+elif not VOICE or VOICE.endswith('_bigtts') or VOICE.startswith(('zh_female_', 'zh_male_')):
     VOICE = 'zh-CN-YunxiNeural'
 RATE = S.get('rate', '+0%')
 (D / 'voice').mkdir(exist_ok=True)

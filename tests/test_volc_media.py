@@ -14,7 +14,6 @@ import wave
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import env_util
-import ark_plan
 import volc_media
 
 
@@ -53,7 +52,7 @@ class VolcMediaTests(unittest.TestCase):
             {'event': 'final', 'is_final': True, 'reason': 'TTS_STREAM_FINAL_REASON_CLOSED'})
         with tempfile.TemporaryDirectory() as tmp:
             dest = Path(tmp) / 'clip.wav'
-            native = ark_plan.synthesize('甲', dest, ark_plan.DEFAULT_SPEAKER, '+0%')
+            native = volc_media.synthesize('甲', dest, volc_media.DEFAULT_SPEAKER, '+0%')
             self.assertEqual(native, [['甲', 0, .5]])
             with wave.open(str(dest), 'rb') as wav:
                 self.assertEqual(wav.getframerate(), 24000)
@@ -72,9 +71,8 @@ class VolcMediaTests(unittest.TestCase):
         self.assertNotIn('X-api-key', req.headers)
 
     @patch('urllib.request.urlopen')
-    def test_no_agent_plan_fallback(self, http):
-        with patch.dict(os.environ, {'ARK_AGENT_PLAN_API_KEY': 'unused',
-                                     'VOLC_SPEECH_API_KEY': '', 'ARK_API_KEY': ''}):
+    def test_missing_service_keys(self, http):
+        with patch.dict(os.environ, {'VOLC_SPEECH_API_KEY': '', 'ARK_API_KEY': ''}):
             with patch.object(volc_media, 'parse_env', return_value={}):
                 for name in ['ARK_API_KEY', 'VOLC_SPEECH_API_KEY']:
                     with self.assertRaisesRegex(RuntimeError, name):

@@ -96,8 +96,6 @@ def speech_rate(rate):
 
 
 def speaker_id(voice):
-    if voice == 'zh_female_vv_uranus_bigtts':
-        return DEFAULT_SPEAKER
     if not re.fullmatch(r'[a-zA-Z0-9_-]+', voice):
         raise ValueError('无效的 TTS 3.0 音色 ID')
     return voice

@@ -116,7 +116,7 @@ npm install && npx playwright install chromium
 | 问题 | 办法 |
 | :--- | :--- |
 | `yt-dlp`、`edge-tts` 报 403 | 更新 yt-dlp / `pip install -U edge-tts`；`footage.py` 优先用桌面端 `C:\Users\DELL\Desktop\yt-dlp\yt-dlp.exe`（自动带同目录 `yt-dlp.conf` 的 cookies），可用 `.env` 的 `YTDLP_BIN` 改路径 |
-| 配音或生图报 401、缺少密钥 | 按[火山服务配置](references/volc-media.md)核对对应服务的密钥、开通状态和环境变量，旧套餐密钥不能通用 |
+| 配音或生图报 401、缺少密钥 | 按[火山服务配置](references/volc-media.md)核对对应服务的密钥、开通状态和环境变量 |
 | 数字人生成 | 默认配置 `VIDU_API_KEY`（国内站），使用 Vidu S3 云端离线版，`--dry-run` 查看动作，`--auto-motion` 改由平台自动安排。已有官方推理环境时可用 `--vidu-local` 按[官方动作提示词](references/vidu-s3/s3-avatar-prompt-writing/SKILL.md)控制表演。备用 MiniMax 使用 `AUTODL_API_KEY`。 |
 | 抠人报错 | 装 `onnxruntime-gpu`（N 卡）或 `onnxruntime` |
 | 逐字对齐太慢 | 用 N 卡跑 `faster-whisper`，或设 `WHISPER_MODEL` 指本地模型 |

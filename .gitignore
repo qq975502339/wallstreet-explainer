@@ -3,7 +3,6 @@ __pycache__/
 *.pyc
 scripts/local.json
 .env
-.env.agent-plan.local
 .env.volc.local
 .env.*
 !.env.example

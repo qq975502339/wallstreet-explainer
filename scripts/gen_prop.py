@@ -3,9 +3,7 @@
 默认使用火山方舟 Seedream 5.5 按量生图，1600×1600 透明 PNG，密钥见 .env.volc.local。
 也可以 --provider codex 用本机 Codex CLI 的生图。
 
-  python gen_prop.py <输出目录> <名字> "<东西的描述>" ["<这条片的颜色，英文>"] [--dry-run] [--provider seedream|codex|qwen]
-
-旧的 qwen 参数会转到 Seedream。
+  python gen_prop.py <输出目录> <名字> "<东西的描述>" ["<这条片的颜色，英文>"] [--dry-run] [--provider seedream|codex]
 """
 import argparse
 import json
@@ -46,11 +44,7 @@ def prompt(subject, palette, provider='seedream'):
             'prop on a fully transparent background. ' + style +
             'Reply with just the absolute path of the generated PNG.'
         )
-    return (
-        'Create ONE isolated 1024x1024 PNG prop illustration on a flat pure white '
-        'background (#FFFFFF). ' + style +
-        'Keep the background completely white and empty around the object.'
-    )
+    raise ValueError('生图服务只支持 seedream 或 codex')
 
 
 def executable():
@@ -67,11 +61,6 @@ def executable():
 def images(log):
     pattern = r"""(?:[A-Za-z]:[\\/]|/)[^\r\n"'<>]*?generated_images[\\/][^\r\n"'<>]*?\.png"""
     return re.findall(pattern, log, re.I)
-
-
-def qwen_generate(request, out_dir, name):
-    """保留旧调用签名，所有道具请求统一走火山方舟按量接口。"""
-    return seedream_generate(request)
 
 
 def make_transparent(raw_path, final_path):
@@ -147,15 +136,12 @@ def main():
     parser.add_argument('subject')
     parser.add_argument('palette', nargs='?')
     parser.add_argument('--visual', type=Path, help='使用片目录的 visual.json 中的配色和贯穿元素')
-    parser.add_argument('--provider', choices=['seedream', 'codex', 'qwen'],
+    parser.add_argument('--provider', choices=['seedream', 'codex'],
                         default=os.environ.get('GEN_PROP_PROVIDER') or 'seedream',
-                        help='默认 seedream 使用火山方舟按量接口，旧名称 qwen 自动迁移')
+                        help='默认 seedream 使用火山方舟按量接口')
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--keep-raw', action='store_true', help='保留模型生成的原图 <名字>.raw.png')
     args = parser.parse_args()
-    if args.provider == 'qwen':
-        print('旧生图配置 qwen 已迁移至 Seedream 5.5。', file=sys.stderr)
-        args.provider = 'seedream'
     if args.provider not in ('seedream', 'codex'):
         parser.error('GEN_PROP_PROVIDER 只能是 seedream 或 codex')
     if not re.fullmatch(r'[\w -]+', args.name) or not args.name.strip():

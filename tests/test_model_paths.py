@@ -1,4 +1,4 @@
-"""Offline regression tests for metered media, legacy inputs, AutoDL and local footage."""
+"""Offline regression tests for metered media, AutoDL and local footage."""
 import base64
 import io
 import json
@@ -18,7 +18,6 @@ SCRIPTS = Path(__file__).resolve().parents[1] / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
 import gen_host as host
 import gen_prop
-import ark_plan
 import volc_media
 import voice_timing
 
@@ -32,13 +31,12 @@ class ModelPaths(unittest.TestCase):
         self.image.write_bytes(b'fixture')
         self.enterContext(patch('env_util.load_env', return_value={}))
         self.enterContext(patch.dict(os.environ, {'AUTODL_API_KEY': 'fake-model-key',
-                                                  'TOKEN_PLAN_API_KEY': 'fake-token',
-                                                  'ARK_AGENT_PLAN_API_KEY': 'test-plan-key',
+                                                  'OTHER_API_KEY': 'fake-token',
                                                   'VOLC_SPEECH_API_KEY': 'test-speech-key',
                                                   'ARK_API_KEY': 'test-image-key',
                                                   'ARK_TTS_SPEAKER': ''}))
         for name in list(os.environ):
-            if name.startswith(('AUTODL_', 'QWEN_')) and name != 'AUTODL_API_KEY':
+            if name.startswith('AUTODL_') and name != 'AUTODL_API_KEY':
                 del os.environ[name]
         # 仅隔离识别模型，避免重置 sys.modules 导致 NumPy 被重复加载。
         previous = sys.modules.get('faster_whisper')
@@ -69,7 +67,7 @@ class ModelPaths(unittest.TestCase):
         os.environ['AUTODL_UPLOAD_CMD'] = 'upload {path}'
         with patch('subprocess.run', return_value=SimpleNamespace(returncode=0, stdout='https://cdn.invalid/file')) as run:
             host.upload_file(self.image, {})
-            for name in ('AUTODL_API_KEY', 'ARK_API_KEY', 'VOLC_SPEECH_API_KEY', 'ARK_AGENT_PLAN_API_KEY'):
+            for name in ('AUTODL_API_KEY', 'ARK_API_KEY', 'VOLC_SPEECH_API_KEY', 'OTHER_API_KEY'):
                 self.assertNotIn(name, run.call_args.kwargs['env'])
 
     def h3(self):
@@ -126,7 +124,7 @@ class ModelPaths(unittest.TestCase):
             with patch.dict(os.environ, {'ARK_API_KEY': 'env-test-key'}):
                 self.assertEqual(volc_media.key_for('ARK_API_KEY'), 'env-test-key')
                 read.assert_not_called()
-            with patch.dict(os.environ, {'ARK_API_KEY': '', 'ARK_AGENT_PLAN_API_KEY': 'unused'}):
+            with patch.dict(os.environ, {'ARK_API_KEY': '', 'OTHER_API_KEY': 'unused'}):
                 self.assertEqual(volc_media.key_for('ARK_API_KEY'), 'local-test-key')
                 read.assert_called_once_with(volc_media.ROOT / '.env.volc.local')
         self.http.assert_not_called()
@@ -159,16 +157,17 @@ class ModelPaths(unittest.TestCase):
         self.assertEqual(body['background'], 'transparent')
         self.assertEqual(body['output_format'], 'png')
         self.assertEqual(self.http.call_args_list[1].args[0], url)
-        self.assertEqual(ark_plan.sticker('coffee'), png)
+        self.assertEqual(volc_media.sticker('coffee'), png)
 
-    def test_qwen_image_alias(self):
-        with patch.object(volc_media, 'sticker', return_value=b'png') as generate:
-            raw = gen_prop.qwen_generate('prompt', self.root, 'prop')
-            try:
-                self.assertEqual(raw.read_bytes(), b'png')
-                generate.assert_called_once_with('prompt')
-            finally:
-                shutil.rmtree(raw.parent)
+    def test_unknown_provider_fails_before_billing(self):
+        path = self.root / 'script.json'
+        path.write_text(json.dumps({'tts':'unsupported', 'lines':[{'id':'x','text':'甲'}]}))
+        with self.assertRaises(SystemExit):
+            self.script('temp_voice.py', path)
+        with self.assertRaises(SystemExit):
+            self.script('gen_prop.py', self.root, 'cup', 'coffee', '--provider', 'unsupported')
+        with patch.dict(os.environ, {'GEN_PROP_PROVIDER':'unsupported'}), self.assertRaises(SystemExit):
+            self.script('gen_prop.py', self.root, 'cup', 'coffee')
         self.http.assert_not_called()
 
     def tts_response(self, pcm, words=None):
@@ -188,7 +187,7 @@ class ModelPaths(unittest.TestCase):
         words = [{'word':'甲','startTime':0,'endTime':.25}, {'word':'乙','startTime':.75,'endTime':1}]
         self.http.side_effect = [self.tts_response(pcm, words)]
         path = self.root / 'script.json'
-        path.write_text(json.dumps({'tts':'qwen','voice':'zh-CN-YunxiNeural','lines':[{'id':'x','text':'甲乙'}]}))
+        path.write_text(json.dumps({'tts':'doubao','voice':'zh-CN-YunxiNeural','lines':[{'id':'x','text':'甲乙'}]}))
         state = self.script('temp_voice.py',path)
         req = self.http.call_args.args[0]
         self.assertEqual(req.full_url, f'{volc_media.TTS_URL}/{volc_media.DEFAULT_SPEAKER}/streaming')
@@ -208,7 +207,7 @@ class ModelPaths(unittest.TestCase):
         self.assertEqual(self.http.call_count,1)
         self.http.side_effect = [io.BytesIO(b'{"event":"audio","audio":"AAAAAA=="}\n')]
         with self.assertRaisesRegex(RuntimeError,'不完整'):
-            ark_plan.synthesize('甲乙', self.root / 'bad.wav', ark_plan.DEFAULT_SPEAKER, '+0%')
+            volc_media.synthesize('甲乙', self.root / 'bad.wav', volc_media.DEFAULT_SPEAKER, '+0%')
 
     @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'ffmpeg required')
     def test_resume_metered_audio_after_interruption(self):
@@ -235,7 +234,7 @@ class ModelPaths(unittest.TestCase):
                   {'event':'final', 'is_final':True, 'reason':'TTS_STREAM_FINAL_REASON_CLOSED'}]
         self.http.side_effect = [io.BytesIO(b''.join(json.dumps(e).encode()+b'\n' for e in events))]
         path = self.root / 'script.json'
-        data = {'voice':'zh_female_vv_uranus_bigtts', 'rate':'+10%', 'lines':[{'id':'x','text':'咖啡，贵。'}]}
+        data = {'rate':'+10%', 'lines':[{'id':'x','text':'咖啡，贵。'}]}
         path.write_text(json.dumps(data))
         result = self.script('temp_voice.py', path)
         beat = result['beats'][0]
@@ -256,7 +255,7 @@ class ModelPaths(unittest.TestCase):
     @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'ffmpeg required')
     def test_missing_subtitle_and_old_cache_realign_without_resynthesis(self):
         path = self.root / 'script.json'
-        path.write_text(json.dumps({'tts':'qwen', 'lines':[{'id':'x','text':'甲乙'}]}))
+        path.write_text(json.dumps({'tts':'doubao', 'lines':[{'id':'x','text':'甲乙'}]}))
         self.http.side_effect = [self.tts_response(b'\x00\x20\x00\xe0' * 12000)]
         state = self.script('temp_voice.py', path)
         self.assertEqual(state['beats'][0]['timing'], 'estimated')
@@ -278,7 +277,7 @@ class ModelPaths(unittest.TestCase):
         path = self.root / 'script.json'
         def script(text, **fields):
             line = {'id':'x','say':'二零二六','text':text,**fields}
-            path.write_text(json.dumps({'tts':'qwen','lines':[line]}),'utf-8')
+            path.write_text(json.dumps({'tts':'doubao','lines':[line]}),'utf-8')
         script('二零二六')
         self.script('temp_voice.py',path)
         script('2026')
@@ -309,7 +308,7 @@ class ModelPaths(unittest.TestCase):
     @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'ffmpeg required')
     def test_replaced_final_voice(self):
         path = self.root / 'script.json'
-        path.write_text(json.dumps({'tts':'qwen','lines':[{'id':'a','text':'甲乙'}]}))
+        path.write_text(json.dumps({'tts':'doubao','lines':[{'id':'a','text':'甲乙'}]}))
         final = self.root / 'voice/a.final.wav'
         final.parent.mkdir()
         for length in (1,2):
@@ -324,7 +323,7 @@ class ModelPaths(unittest.TestCase):
         path = self.root / 'script.json'
         for tts, voice, expected in [('edge','zh-CN-YunxiNeural','zh-CN-YunxiNeural'),
                                      ('doubao','custom-voice','custom-voice'),
-                                     ('qwen','longanlingxin','configured'),
+                                     ('doubao','','configured'),
                                      ('doubao','zh-CN-XiaoxiaoNeural','configured')]:
             path.write_text(json.dumps(dict(tts=tts,voice=voice,lines=[])))
             with patch.dict(os.environ, {'ARK_TTS_SPEAKER':'configured'}):

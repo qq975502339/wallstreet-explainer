@@ -45,6 +45,5 @@ def load_env(path=None):
 
 def external_env():
     """第三方上传命令和生图 CLI 不需要项目的服务密钥。"""
-    private = {'AUTODL_API_KEY', 'TOKEN_PLAN_API_KEY', 'ARK_AGENT_PLAN_API_KEY',
-               'ARK_API_KEY', 'VOLC_SPEECH_API_KEY', 'VIDU_API_KEY', 'AUTODL_UPLOAD_AUTHORIZATION'}
-    return {k: v for k, v in os.environ.items() if k.upper() not in private}
+    return {k: v for k, v in os.environ.items()
+            if not k.upper().endswith('_API_KEY') and k.upper() != 'AUTODL_UPLOAD_AUTHORIZATION'}
