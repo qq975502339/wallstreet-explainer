@@ -27,9 +27,11 @@ PIXEL_LIMIT = 2_610_000
 def key_for(name):
     key = os.environ.get(name, '').strip()
     if not key:
+        key = parse_env(ROOT / '.env').get(name, '').strip()
+    if not key:
         key = parse_env(ROOT / '.env.volc.local').get(name, '').strip()
     if not key:
-        raise RuntimeError(f'请在 .env.volc.local 配置 {name}')
+        raise RuntimeError(f'请在 .env 配置 {name}')
     if not re.fullmatch(r'[!-~]+', key):
         raise RuntimeError(f'{name} 格式无效')
     return key

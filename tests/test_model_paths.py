@@ -126,7 +126,7 @@ class ModelPaths(unittest.TestCase):
                 read.assert_not_called()
             with patch.dict(os.environ, {'ARK_API_KEY': '', 'OTHER_API_KEY': 'unused'}):
                 self.assertEqual(volc_media.key_for('ARK_API_KEY'), 'local-test-key')
-                read.assert_called_once_with(volc_media.ROOT / '.env.volc.local')
+                read.assert_called_once_with(volc_media.ROOT / '.env')
         self.http.assert_not_called()
 
     @patch.dict(os.environ, {'ARK_API_KEY': 'image-test-key'})

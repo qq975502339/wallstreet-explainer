@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Generate one transparent sticker25d prop.
-默认使用火山方舟 Seedream 5.5 按量生图，1600×1600 透明 PNG，密钥见 .env.volc.local。
+默认使用火山方舟 Seedream 5.5 按量生图，1600×1600 透明 PNG，密钥见项目根目录 .env 的 ARK_API_KEY。
 也可以 --provider codex 用本机 Codex CLI 的生图。
 
   python gen_prop.py <输出目录> <名字> "<东西的描述>" ["<这条片的颜色，英文>"] [--dry-run] [--provider seedream|codex]

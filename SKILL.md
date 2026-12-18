@@ -71,7 +71,7 @@ python scripts/mix.py <片子目录> --check
 ```
 node scripts/new_film.mjs <片子目录> [--vertical]
 （把用户上传的图片放进 <片子目录>/assets/host/portrait.png）
-（script.json 顶层写 "tts":"doubao"，语音密钥 VOLC_SPEECH_API_KEY 放在项目根目录 .env.volc.local）
+（script.json 顶层写 "tts":"doubao"，语音密钥 VOLC_SPEECH_API_KEY 放在项目根目录 .env）
 python scripts/temp_voice.py <片子目录>/script.json       # 豆包语音合成 3.0 出每句 wav + timeline.json（没有 timeline.host，混音用这些 wav）
 （写 film.js：她出镜的镜头照常写 scene:'host' / host:'pip'|'window'（竖屏 v-host / 带 host 的 vpro 组件））
 node scripts/render.mjs --dir <片子目录> --host-shots      # 导出 out/host_shots.json，只列她出镜的镜头
@@ -84,7 +84,7 @@ python scripts/mix.py <片子目录> --check                   # 声音还是 te
 - **表演与画幅**：默认云端使用高表达力表演时间轴。按 [出镜流程](references/presenter.md) 和 [动作指南](references/vidu-s3/s3-avatar-prompt-writing/references/prompt-writing.md) 读取首帧与实际口播，给每个出镜镜头写 `prompt` 数组，每段写清眼神、表情、一个主动作及收势，呼应反问、转折和数据重音。云端使用简短动作指令，不直接粘贴七段式长文。漏写时脚本根据台词和逐字时间自动补全。`--dry-run` 检查每镜动作，避免反复点头、手势出框。使用已安装的官方开源版 `--vidu-local` 时，先读 [官方提示词](references/vidu-s3/s3-avatar-prompt-writing/SKILL.md) 和 [详细指南](references/vidu-s3/s3-avatar-prompt-writing/references/prompt-writing.md)，按每镜首帧、语气和动作设计英文提示词序列，写入这一镜的 `prompt`。详见 [出镜流程](references/presenter.md)。横竖屏从 `index.html` 判断，选择与目标画幅一致的图片，竖屏输出 1080×1920。
 - **帧号对齐**：生成片段抽成 `assets/clips/host/NNNN.jpg`，按 `timeline.json` 的 fps 写全局帧号（没出镜的时段用相邻帧顶住），更新 `counts.json`；已生成的镜头按图片/音频/提示词哈希复用，中断后重跑会续查 `task_id`。
 - 挂墙照片、身后换世界（`swap`）、竖屏 `behind` 需要她的逐帧抠像：生成帧之后再跑 `matte.py` + `matte_clean.py`（或先用不依赖抠像的 `scene:'host'` / `pip` / `window`）。
-- 配音和道具使用火山按量接口。项目根目录 `.env.volc.local` 配置 `VOLC_SPEECH_API_KEY` 和 `ARK_API_KEY`。新片默认 `"tts": "doubao"`、道具 `--provider seedream`，统一 `sticker25d` 画风。Seedream 5.5 请求 1600×1600，输出必须小于 261 万像素。详见 [火山引擎配置](references/volc-media.md)。
+- 配音和道具使用火山按量接口。项目根目录 `.env` 配置 `VOLC_SPEECH_API_KEY` 和 `ARK_API_KEY`。新片默认 `"tts": "doubao"`、道具 `--provider seedream`，统一 `sticker25d` 画风。Seedream 5.5 请求 1600×1600，输出必须小于 261 万像素。详见 [火山引擎配置](references/volc-media.md)。
 - 项目根目录 `.env` 内的 `VIDU_API_KEY` 用于 Vidu 云端离线生成。只检查镜头用 `--dry-run`，验证本地视频与配音是否匹配用 `--offline --dry-run`，通过后用 `--offline` 抽帧。不要跳过未完成任务或缓存不匹配的提示。备用 MiniMax 使用 `AUTODL_API_KEY`，详情见 `.env.example`。
 
 ## 这份 skill 是什么
@@ -244,4 +244,4 @@ node scripts/render.mjs --dir <片子目录> --video --h 720
 - 用 `temp_voice.py` 出配音和时间线。默认豆包语音合成 3.0，优先使用原生字词时间戳。缺少有效时间戳时用 faster-whisper 对齐。`timeline.json` 中标为 `timing: "estimated"` 的句子按有声区间估时，交片前核对重音与停顿。
 - 文案和画面都定了，再换正式配音（任何 TTS、克隆音色或真人录音都可以）：每句存成 `voice/<id>.final.wav`，跑 `temp_voice.py script.json --asr`。
 - 配音一律：切掉首尾静音、保持原速、句间停顿只由 `gap` 决定。不要事后用 atempo 加速，切掉静音以后再加速会很急促。
-- 语音和图片密钥放在 `.env.volc.local`。Vidu S3 的 `VIDU_*` 和 MiniMax 的 `AUTODL_*` 仍放在 `.env`，模板见 `.env.example`。不要提交密钥。
+- 语音、图片、Vidu S3（`VIDU_*`）和 MiniMax（`AUTODL_*`）密钥统一放在项目根目录 `.env`，模板见 `.env.example`。不要提交密钥。

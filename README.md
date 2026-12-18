@@ -1,5 +1,5 @@
 <div align="center">
-> **配音和道具生图按量计费。** 在项目根目录的 `.env.volc.local` 配置 `VOLC_SPEECH_API_KEY` 和 `ARK_API_KEY`。默认使用豆包语音合成 3.0 和 Seedream 5.5 透明贴纸。Vidu S3 仍使用单独的密钥。详见 [火山服务配置](references/volc-media.md)。
+> **配音和道具生图按量计费。** 在项目根目录的 `.env` 配置 `VOLC_SPEECH_API_KEY` 和 `ARK_API_KEY`。默认使用豆包语音合成 3.0 和 Seedream 5.5 透明贴纸。Vidu S3 仍使用单独的密钥。详见 [火山服务配置](references/volc-media.md)。
 
 
 

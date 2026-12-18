@@ -1,6 +1,6 @@
 # 火山按量服务
 
-项目根目录的 `.env.volc.local` 保存两项独立配置。同名的非空环境变量优先。不要将密钥填入普通 `.env`、示例、脚本、命令行或片子目录。禁止提交本地密钥。
+项目根目录的 `.env` 保存两项密钥。同名的非空环境变量优先。不要将密钥写入示例、脚本、命令行或片子目录。禁止提交本地密钥。
 
 - `VOLC_SPEECH_API_KEY` 来自[豆包语音控制台](https://console.volcengine.com/speech/new/setting/apikeys)，项目需要开通语音合成 3.0。
 - `ARK_API_KEY` 来自火山方舟，需要有 Seedream 5.5 推理权限。

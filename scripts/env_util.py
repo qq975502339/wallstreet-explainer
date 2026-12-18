@@ -37,9 +37,7 @@ def load_env(path=None):
     path = Path(path) if path else ROOT / '.env'
     values = parse_env(path)
     for key, value in values.items():
-        # 两个按量密钥由 volc_media 单独读取，避免 .env 覆盖专用文件或传给子进程。
-        if key.upper() not in ('ARK_API_KEY', 'VOLC_SPEECH_API_KEY'):
-            os.environ.setdefault(key, value)
+        os.environ.setdefault(key, value)
     return values
 
 

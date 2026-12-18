@@ -115,17 +115,18 @@ class VolcMediaTests(unittest.TestCase):
             self.assertNotRegex(str(raised.exception), 'private|fake-image|fake-speech')
         self.assertEqual(http.call_count, 3)
 
-    def test_isolated_local_config(self):
+    def test_keys_load_from_env(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(volc_media, 'ROOT', Path(tmp)):
-            for name in ('VOLC_SPEECH_API_KEY', 'ARK_API_KEY'):
-                os.environ.pop(name, None)
-            (Path(tmp) / '.env').write_text('ARK_API_KEY=ignored\nVOLC_SPEECH_API_KEY=ignored')
-            env_util.load_env(Path(tmp) / '.env')
-            (Path(tmp) / '.env.volc.local').write_text('VOLC_SPEECH_API_KEY=local-speech')
-            self.assertEqual(volc_media.key_for('VOLC_SPEECH_API_KEY'), 'local-speech')
-            with self.assertRaisesRegex(RuntimeError, 'ARK_API_KEY'):
-                volc_media.key_for('ARK_API_KEY')
-            self.assertNotIn('VOLC_SPEECH_API_KEY', os.environ)
+            with patch.dict(os.environ, {}, clear=False):
+                for name in ('VOLC_SPEECH_API_KEY', 'ARK_API_KEY'):
+                    os.environ.pop(name, None)
+                (Path(tmp) / '.env').write_text('ARK_API_KEY=ark-key\nVOLC_SPEECH_API_KEY=speech-key')
+                env_util.load_env(Path(tmp) / '.env')
+                self.assertEqual(volc_media.key_for('VOLC_SPEECH_API_KEY'), 'speech-key')
+                self.assertEqual(volc_media.key_for('ARK_API_KEY'), 'ark-key')
+                external = env_util.external_env()
+                for name in ('VOLC_SPEECH_API_KEY', 'ARK_API_KEY'):
+                    self.assertNotIn(name, external)
 
     @patch('urllib.request.urlopen')
     def test_broken_stream_preserves_existing_wav(self, http):

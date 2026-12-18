@@ -16,7 +16,7 @@ script.json 例：
      "bite": {"pre": 0.15, "post": 0.4, "parts": [["footage/jensen.m4a", 101.60, 1.95, "买得越多，省得越多", 2.5]]}}
   ]
 }
-- tts：'doubao'（默认，使用 .env.volc.local 的 VOLC_SPEECH_API_KEY）或 'edge'
+- tts：'doubao'（默认，使用项目根目录 .env 的 VOLC_SPEECH_API_KEY）或 'edge'
 - say：只给 TTS 读的写法（数字、英文怎么念），不改屏上的 text
 - bite：这句之后插一段原声，parts = [源文件, 入点秒, 时长, 中文字幕, 增益dB]；源文件相对 script.json
 - pre：开头先空多久再开口（开头快闪垫在下面）；title：哪句后面留片名的时间
