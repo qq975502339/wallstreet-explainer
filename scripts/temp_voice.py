@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """临时配音 + 时间线：script.json → voice/<id>.wav + timeline.json（画面全部挂在这份时间线的字上）
+默认使用火山引擎 Agent Plan 豆包语音合成 2.0，旧 qwen 参数自动映射到 doubao。
 
 配音一律：切首尾静音、原速（不用 atempo 事后加速——切掉静音后再加速会很急促）。句间停顿只由 gap 决定。
 默认用 edge-tts 出临时配音，它自带逐词时间，不用识别就能给每个字一个时刻。
@@ -26,10 +27,11 @@ script.json 例：
   python temp_voice.py film/script.json --redo     # 全部重做临时配音
   python temp_voice.py film/script.json --asr      # 用 faster-whisper 给所有句子逐字对齐（换成正式配音后用）
 """
-import asyncio, base64, difflib, hashlib, json, os, subprocess, sys, urllib.error, urllib.request
+import asyncio, difflib, hashlib, json, os, subprocess, sys
 from pathlib import Path
 from env_util import load_env
 import voice_timing
+import ark_plan
 
 load_env()
 
@@ -38,18 +40,17 @@ script_bytes = SP.read_bytes()
 S = json.loads(script_bytes.decode('utf-8-sig'))
 REDO, ASR = '--redo' in sys.argv, '--asr' in sys.argv
 _voice0 = str(S.get('voice') or '')
-PROVIDER = str(S.get('tts') or ('qwen' if _voice0.startswith(('longan', 'qwen')) else 'edge')).lower()
-if PROVIDER not in ('edge', 'qwen'):
-    sys.exit(f"script.json 的 tts 只能是 'edge' 或 'qwen'，现在是 {PROVIDER}")
-QWEN_MODEL = os.environ.get('QWEN_TTS_MODEL', 'qwen-audio-3.0-tts-plus')
-QWEN_BASE = os.environ.get('TOKEN_PLAN_BASE_URL', 'https://token-plan.cn-beijing.maas.aliyuncs.com').rstrip('/')
-VOICE = _voice0.strip()
+PROVIDER = str(S.get('tts') or 'doubao').strip().lower()
 if PROVIDER == 'qwen':
-    if not VOICE or VOICE.lower().endswith('neural'):
-        VOICE = os.environ.get('QWEN_TTS_VOICE', '').strip() or 'longanlingxin'
-        if VOICE.lower().endswith('neural'):
-            sys.exit('QWEN_TTS_VOICE 不能使用 Edge 音色，请填写千问音色，例如 longanlingxin')
-elif not VOICE or VOICE.startswith(('longan', 'qwen')):
+    print('旧配置 tts=qwen 已迁移至豆包 Seed TTS 2.0，不再调用千问。', file=sys.stderr)
+    PROVIDER = 'doubao'
+if PROVIDER not in ('edge', 'doubao'):
+    sys.exit(f"script.json 的 tts 只能是 'edge' 或 'doubao'，现在是 {PROVIDER}")
+VOICE = _voice0.strip()
+if PROVIDER == 'doubao':
+    if not VOICE or VOICE.lower().endswith('neural') or VOICE.lower().startswith(('longan', 'qwen')):
+        VOICE = os.getenv('ARK_TTS_SPEAKER', '').strip() or ark_plan.DEFAULT_SPEAKER
+elif not VOICE or VOICE.startswith(('longan', 'qwen', 'zh_female_', 'zh_male_')):
     VOICE = 'zh-CN-YunxiNeural'
 RATE = S.get('rate', '+0%')
 (D / 'voice').mkdir(exist_ok=True)
@@ -80,58 +81,6 @@ async def edge(text, mp3):
     return words
 
 
-def qwen_rate():
-    """edge 的 '+10%' → 千问 TTS 的 rate 倍数 1.1。"""
-    try:
-        v = RATE.strip()
-        return max(0.5, min(2.0, 1 + float(v.rstrip('%')) / 100)) if v not in ('', '+0%', '0%') else None
-    except ValueError:
-        return None
-
-
-def qwen_tts(text, dst):
-    """合成 WAV，兼容流式和整段响应。支持时间戳时返回字级时间。"""
-    key = os.environ.get('TOKEN_PLAN_API_KEY', '').strip()
-    if not key:
-        sys.exit('缺少 TOKEN_PLAN_API_KEY：在 wallstreet-explainer/.env 里写 TOKEN_PLAN_API_KEY=sk-sp-...（格式见 .env.example）')
-    inp = {'text': text, 'voice': VOICE, 'format': 'wav', 'sample_rate': 48000}
-    headers = {'Content-Type': 'application/json'}
-    # 字级时间戳只在流式模式下提供。其他音色保留原来的一次性下载方式。
-    default_stream = '1' if VOICE == 'longanlingxin' and QWEN_MODEL == 'qwen-audio-3.0-tts-plus' else '0'
-    if os.getenv('QWEN_TTS_TIMESTAMPS', default_stream).strip() == '1':
-        inp['word_timestamp_enabled'] = True
-        headers['X-DashScope-SSE'] = 'enable'
-    rate = qwen_rate()
-    if rate:
-        inp['rate'] = rate
-    body = {'model': QWEN_MODEL, 'input': inp}
-    req = urllib.request.Request(
-        f'{QWEN_BASE}/api/v1/services/audio/tts/SpeechSynthesizer',
-        data=json.dumps(body, ensure_ascii=False).encode('utf-8'), method='POST',
-        headers=headers)
-    req.add_unredirected_header('Authorization', f'Bearer {key}')
-    try:
-        with urllib.request.urlopen(req, timeout=180) as r:
-            if 'text/event-stream' in getattr(r, 'headers', {}).get('Content-Type', '').lower():
-                audio_bytes, words = voice_timing.read_stream(r)
-                Path(dst).write_bytes(audio_bytes)
-                return words
-            res = json.loads(r.read().decode('utf-8'))
-    except urllib.error.HTTPError as e:
-        detail = e.read().decode('utf-8', 'replace')[:800]
-        sys.exit(f'千问 TTS 请求失败 HTTP {e.code}：{detail}\n检查 .env 里的 TOKEN_PLAN_API_KEY（sk-sp- 开头）和 QWEN_TTS_VOICE / QWEN_TTS_MODEL')
-    except urllib.error.URLError as e:
-        sys.exit(f'千问 TTS 连不上：{e.reason}')
-    audio = ((res.get('output') or {}).get('audio') or {})
-    if audio.get('url'):
-        with urllib.request.urlopen(urllib.request.Request(audio['url'], headers={'User-Agent': 'wallstreet-explainer'}), timeout=180) as r:
-            Path(dst).write_bytes(r.read())
-        return
-    data = audio.get('data') or audio.get('b64') or audio.get('base64')
-    if data:
-        Path(dst).write_bytes(base64.b64decode(data.split(',', 1)[-1]))
-        return
-    sys.exit(f'千问 TTS 返回里没有 output.audio.url：{json.dumps(res, ensure_ascii=False)[:600]}')
 
 
 def char_times(caption, words):
@@ -168,7 +117,7 @@ def asr_words(wav):
 def align_words(wav, caption, native=None):
     duration = dur(wav)
     if voice_timing.usable(native, caption, duration):
-        return native, 'qwen'
+        return native, 'doubao'
     try:
         words = asr_words(wav)
         if voice_timing.usable(words, caption, duration):
@@ -185,15 +134,17 @@ meta_p = D / 'voice' / 'words.json'; meta = json.loads(meta_p.read_text('utf-8')
 for ln in S['lines']:
     lid, text = ln['id'], ln['text']; wav = D / 'voice' / f'{lid}.wav'; final = D / 'voice' / f'{lid}.final.wav'
     say = ln.get('say', text)
-    src_key = f"{say}|qwen|{QWEN_MODEL}|{VOICE}|{RATE}|{final.exists()}" if PROVIDER == 'qwen' else f"{say}|{VOICE}|{RATE}|{final.exists()}"
+    src_key = (f"{say}|doubao|{ark_plan.TTS_RESOURCE}|{VOICE}|{RATE}" if PROVIDER == 'doubao'
+               else f"{say}|{VOICE}|{RATE}|{final.exists()}")
     if final.is_file():
         src_key = 'final|' + hashlib.sha256(final.read_bytes()).hexdigest() + '|' + text
     if REDO or not wav.exists() or meta.get(lid, {}).get('key') != src_key:
         if final.exists():                       # 正式配音：只切静音，不变速
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(final), '-af', f'{TRIM},areverse,{TRIM},areverse', '-ar', '48000', '-ac', '1', str(wav)], check=True)
             words, timing = align_words(wav, text)
-        elif PROVIDER == 'qwen':                 # 千问 Token Plan 临时配音
-            raw = D / 'voice' / f'{lid}.qwen.wav'; native = qwen_tts(say, raw)
+        elif PROVIDER == 'doubao':
+            raw = D / 'voice' / f'{lid}.doubao.wav'
+            native = ark_plan.synthesize(say, raw, VOICE, RATE)
             subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(raw), '-af', f'{TRIM},areverse,{TRIM},areverse', '-ar', '48000', '-ac', '1', str(wav)], check=True)
             if native:
                 lead = lead_silence(raw)
@@ -210,14 +161,14 @@ for ln in S['lines']:
         # 同一发音可用不同字幕。估算的字时刻属于旧字幕，音频本身仍可复用。
         words, timing = align_words(wav, text) if ASR else (voice_timing.estimate(wav, text), 'estimated')
         meta[lid].update(words=words, timing=timing)
-    elif ASR or meta[lid].get('timing') in ('qwen', 'whisper'):
+    elif ASR or meta[lid].get('timing') in ('doubao', 'whisper'):
         cached = meta[lid]
         valid = voice_timing.usable(cached.get('words'), text, dur(wav))
         if ASR or not valid:
             words, timing = align_words(wav, text)
-            if not valid or timing != 'estimated' or cached.get('timing') not in ('edge', 'qwen', 'whisper'):
+            if not valid or timing != 'estimated' or cached.get('timing') not in ('edge', 'doubao', 'whisper'):
                 cached.update(words=words, timing=timing)
-    elif 'timing' not in meta[lid] and (PROVIDER == 'qwen' or final.exists()):
+    elif 'timing' not in meta[lid] and (PROVIDER == 'doubao' or final.exists()):
         # 旧版均分结果没有标记。只重新对齐已有音频，避免重复调用 TTS。
         old = meta[lid]['words']
         duration = dur(wav)

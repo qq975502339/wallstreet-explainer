@@ -5,7 +5,7 @@
                      [--provider vidu|minimax] [--auto-motion] [--resolution 720p|1080p|2K] [--prompt "..."] [--redo] [--offline]
 
 流程：
-  1. 写 script.json（顶层 "tts":"qwen"，音色默认 longanlingxin），跑 python scripts/temp_voice.py <片>/script.json
+  1. 写 script.json（顶层 "tts":"doubao"，默认火山 Agent Plan 配音），跑 python scripts/temp_voice.py <片>/script.json
      → voice/<id>.wav + timeline.json（每句的时间；这时片子还没有 timeline.host，混音会用这些 TTS wav）
   2. 写 film.js：她出镜的镜头照常写 scene:'host' / host:'pip'|'window' / v-host / 带 host 的组件
   3. node scripts/render.mjs --dir <片> --host-shots
@@ -254,7 +254,7 @@ def upload_file(path, cache):
         quote = (lambda s: '"' + str(s).replace('"', '\\"') + '"') if os.name == 'nt' else shlex.quote
         full = cmd.replace('{path}', quote(path)) if '{path}' in cmd else f'{cmd} {quote(path)}'
         env = {k: v for k, v in os.environ.items()
-               if k.upper() not in {'AUTODL_API_KEY', 'TOKEN_PLAN_API_KEY', 'VIDU_API_KEY'}}
+               if k.upper() not in {'AUTODL_API_KEY', 'TOKEN_PLAN_API_KEY', 'ARK_AGENT_PLAN_API_KEY', 'VIDU_API_KEY'}}
         res = subprocess.run(full, shell=True, capture_output=True, text=True, encoding='utf-8',
                              errors='replace', timeout=900, env=env)
         if res.returncode != 0:

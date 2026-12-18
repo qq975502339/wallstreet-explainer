@@ -84,7 +84,8 @@ python scripts/mix.py <片子目录> --check                   # 声音还是 te
 - **表演与画幅**：默认云端使用高表达力表演时间轴。按 [出镜流程](references/presenter.md) 和 [动作指南](references/vidu-s3/s3-avatar-prompt-writing/references/prompt-writing.md) 读取首帧与实际口播，给每个出镜镜头写 `prompt` 数组，每段写清眼神、表情、一个主动作及收势，呼应反问、转折和数据重音。云端使用简短动作指令，不直接粘贴七段式长文。漏写时脚本根据台词和逐字时间自动补全。`--dry-run` 检查每镜动作，避免反复点头、手势出框。使用已安装的官方开源版 `--vidu-local` 时，先读 [官方提示词](references/vidu-s3/s3-avatar-prompt-writing/SKILL.md) 和 [详细指南](references/vidu-s3/s3-avatar-prompt-writing/references/prompt-writing.md)，按每镜首帧、语气和动作设计英文提示词序列，写入这一镜的 `prompt`。详见 [出镜流程](references/presenter.md)。横竖屏从 `index.html` 判断，选择与目标画幅一致的图片，竖屏输出 1080×1920。
 - **帧号对齐**：生成片段抽成 `assets/clips/host/NNNN.jpg`，按 `timeline.json` 的 fps 写全局帧号（没出镜的时段用相邻帧顶住），更新 `counts.json`；已生成的镜头按图片/音频/提示词哈希复用，中断后重跑会续查 `task_id`。
 - 挂墙照片、身后换世界（`swap`）、竖屏 `behind` 需要她的逐帧抠像：生成帧之后再跑 `matte.py` + `matte_clean.py`（或先用不依赖抠像的 `scene:'host'` / `pip` / `window`）。
-- 项目根目录 `.env` 内的 `TOKEN_PLAN_API_KEY` 用于配音，`VIDU_API_KEY` 用于 Vidu 云端离线生成。只检查镜头用 `--dry-run`，验证本地视频与配音是否匹配用 `--offline --dry-run`，通过后用 `--offline` 抽帧。不要跳过未完成任务或缓存不匹配的提示。备用 MiniMax 使用 `AUTODL_API_KEY`，详情见 `.env.example`。
+- 火山引擎 Agent Plan 负责配音和道具生图。项目根目录 `.env.agent-plan.local` 配置 `ARK_AGENT_PLAN_API_KEY`，不要把密钥写入脚本、命令行或提交记录。新片默认 `"tts": "doubao"`、道具 `--provider seedream`，统一 `sticker25d` 画风。旧片的 `qwen` 参数会转到火山。详见 [火山引擎配置](references/agent-plan.md)。
+- 项目根目录 `.env` 内的 `VIDU_API_KEY` 用于 Vidu 云端离线生成。只检查镜头用 `--dry-run`，验证本地视频与配音是否匹配用 `--offline --dry-run`，通过后用 `--offline` 抽帧。不要跳过未完成任务或缓存不匹配的提示。备用 MiniMax 使用 `AUTODL_API_KEY`，详情见 `.env.example`。
 
 ## 这份 skill 是什么
 
@@ -220,7 +221,7 @@ node scripts/render.mjs --dir <片子目录> --video --h 720
 | `stage25d.js` | 页面里用的小工具：分层相机 `camPath`/`L`、关键帧机位 `camKeys`、3D 桌面 `desk3d`、方向运动模糊、景深、抠像跟人 `cutP`、巨字 `mega`、眉题、实拍退成底、按十亿取整。只是工具函数，不是镜头 |
 | `film_base.js` | 底座：读时间线、`cue(句,'词')` 取时刻、实拍取帧、`shot()` 登记镜头、按时刻找镜头、字幕、预加载。镜头有空档、实拍没登记、找不到字时直接报错。模板档也搭在它上面 |
 | `moves.js` | 手法库：横推换人、人身后换背景、巨字随话翻、卡片冒出来、画框推满屏、甩进来、倒成桌面、钉住换实拍、证据小卡、虚化当底、推过镜头、累加滚数。只管动作，画面由片子传。手写档直接调用，调用要写 `why`；模板档的接法也是用它做的 |
-| `temp_voice.py` | `script.json` → 临时配音和 `timeline.json`（每个字的时刻、原声插段、片名位置）；`tts:'edge'`（默认 edge-tts）或 `tts:'qwen'`（千问 Token Plan `qwen-audio-3.0-tts-plus`，音色默认龙安灵心 `longanlingxin`，Key 读 `.env` 的 `TOKEN_PLAN_API_KEY`，逐字时刻用 faster-whisper 对齐）；有正式配音时自动换上，`--asr` 重新对齐 |
+| `temp_voice.py` | `script.json` → 临时配音和 `timeline.json`（每个字的时刻、原声插段、片名位置）。默认 `tts:'doubao'` 使用火山 Agent Plan 的豆包语音合成 2.0，优先使用原生时间戳。显式设置 `tts:'edge'` 可使用 edge-tts。有正式配音时自动换上，`--asr` 重新对齐 |
 | `render.mjs` | 逐帧渲染：`--check` 查镜头表（模板档，几秒，不渲染）、`--host-shots` 导出她出镜的镜头 `out/host_shots.json`、`--sheet` 每镜三帧拼图、`--stills` 看帧、`--video --range` 渲一段、`--h 1080` 出成片（渲完自动报“第几秒画面是空的”）；`--moves [--prev 上一条/out/moves.json]` 查手法用量 |
 | `strip.py` | 连续帧拼图：一个动作 8 张，查静帧看不出来的穿帮；也用来拆参考片的动作 |
 | `sheet.py` | `--stills` 渲出来的单帧拼成联系表：`python sheet.py <单帧目录> <输出.jpg> <列数> <每格宽> t1,t2,…`；和参考片并排对照用 |

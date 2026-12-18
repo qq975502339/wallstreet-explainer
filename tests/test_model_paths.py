@@ -1,4 +1,4 @@
-"""Offline regression tests for AutoDL, Qwen and local footage."""
+"""Offline regression tests for Agent Plan, legacy inputs, AutoDL and local footage."""
 import base64
 import io
 import json
@@ -18,6 +18,7 @@ SCRIPTS = Path(__file__).resolve().parents[1] / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
 import gen_host as host
 import gen_prop
+import ark_plan
 import voice_timing
 
 
@@ -30,7 +31,9 @@ class ModelPaths(unittest.TestCase):
         self.image.write_bytes(b'fixture')
         self.enterContext(patch('env_util.load_env', return_value={}))
         self.enterContext(patch.dict(os.environ, {'AUTODL_API_KEY': 'fake-model-key',
-                                                  'TOKEN_PLAN_API_KEY': 'fake-token'}))
+                                                  'TOKEN_PLAN_API_KEY': 'fake-token',
+                                                  'ARK_AGENT_PLAN_API_KEY': 'test-plan-key',
+                                                  'ARK_TTS_SPEAKER': ''}))
         for name in list(os.environ):
             if name.startswith(('AUTODL_', 'QWEN_')) and name != 'AUTODL_API_KEY':
                 del os.environ[name]
@@ -114,6 +117,42 @@ class ModelPaths(unittest.TestCase):
             self.assertEqual(http.call_count,3)
             self.assertFalse(pending.exists())
 
+    def test_agent_plan_key_source(self):
+        with patch.object(ark_plan, 'parse_env', return_value={'ARK_AGENT_PLAN_API_KEY': 'local-test-key'}) as read:
+            with patch.dict(os.environ, {'ARK_AGENT_PLAN_API_KEY': 'env-test-key'}):
+                self.assertEqual(ark_plan.api_key(), 'env-test-key')
+                read.assert_not_called()
+            with patch.dict(os.environ, {'ARK_AGENT_PLAN_API_KEY': '', 'TOKEN_PLAN_API_KEY': 'unused'}):
+                self.assertEqual(ark_plan.api_key(), 'local-test-key')
+                read.assert_called_once_with(ark_plan.ROOT / '.env.agent-plan.local')
+        self.http.assert_not_called()
+
+    def test_agent_plan_sticker(self):
+        import gen_prop
+        data = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+        url = 'https://cdn.invalid/test.png'
+        png = base64.b64decode(data)
+        self.http.side_effect = [
+            io.BytesIO(json.dumps({'data': [{'url': url}]}).encode()),
+            io.BytesIO(png),
+            io.BytesIO(json.dumps({'data': [{'b64_json': data}]}).encode())]
+        path = gen_prop.seedream_generate('coffee')
+        try:
+            self.assertEqual(path.read_bytes(), png)
+        finally:
+            path.unlink()
+            path.parent.rmdir()
+        req = self.http.call_args_list[0].args[0]
+        self.assertEqual(req.full_url, 'https://ark.cn-beijing.volces.com/api/plan/v3/images/generations')
+        self.assertEqual(req.get_header('Authorization'), 'Bearer test-plan-key')
+        self.assertNotIn('Authorization', req.headers)
+        body = json.loads(req.data)
+        self.assertEqual(body['model'], 'doubao-seedream-5.5')
+        self.assertEqual(body['background'], 'transparent')
+        self.assertEqual(body['output_format'], 'png')
+        self.assertEqual(self.http.call_args_list[1].args[0], url)
+        self.assertEqual(ark_plan.sticker('coffee'), png)
+
     def test_qwen_image_formats(self):
         data = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
         for image in (data, 'data:image/png;base64,' + data, {'b64_json':data}, 'https://cdn.invalid/file'):
@@ -128,49 +167,50 @@ class ModelPaths(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'ffmpeg required')
     def test_native_timing_and_silence_fallback(self):
-        audio = io.BytesIO()
-        with wave.open(audio,'wb') as f:
-            f.setparams((1,2,48000,0,'NONE',''))
-            spoken = b'\x00\x20\x00\xe0' * 6000
-            f.writeframes(spoken + bytes(48000) + spoken)
-        speech = audio.getvalue()
-        words = [{'text':'甲','begin_time':0,'end_time':250}, {'text':'乙','begin_time':750,'end_time':1000}]
-        events = [{'audio':{'data':base64.b64encode(speech).decode()}},
-                  {'sentence':{'words':words}}, {'finish_reason':'stop'}]
-        stream = io.BytesIO(b''.join(b'data: '+json.dumps({'output':o}).encode()+b'\n\n' for o in events))
-        stream.headers = {'Content-Type':'text/event-stream'}
+        spoken = b'\x00\x20\x00\xe0' * 3000
+        pcm = spoken + bytes(24000) + spoken
+        words = [{'word':'甲','startTime':0,'endTime':.25}, {'word':'乙','startTime':.75,'endTime':1}]
+        events = [{'code':0, 'data':base64.b64encode(pcm[:24000]).decode()},
+                  {'code':0, 'data':base64.b64encode(pcm[24000:]).decode(),'sentence':{'words':words}},
+                  {'code':20000000}]
+        stream = io.BytesIO(b''.join(json.dumps(o).encode()+b'\n' for o in events))
         self.http.side_effect = [stream]
         path = self.root / 'script.json'
         path.write_text(json.dumps({'tts':'qwen','voice':'zh-CN-YunxiNeural','lines':[{'id':'x','text':'甲乙'}]}))
         state = self.script('temp_voice.py',path)
-        request = json.loads(self.http.call_args.args[0].data)['input']
-        self.assertEqual(request['voice'],'longanlingxin')
-        self.assertTrue(request['word_timestamp_enabled'])
-        self.assertEqual(state['beats'][0]['timing'],'qwen')
+        req = self.http.call_args.args[0]
+        self.assertEqual(req.full_url,'https://openspeech.bytedance.com/api/v3/plan/tts/unidirectional')
+        self.assertEqual(req.get_header('X-api-key'),'test-plan-key')
+        self.assertEqual(req.get_header('X-api-resource-id'),'seed-tts-2.0')
+        self.assertNotIn('X-api-key',req.headers)
+        request = json.loads(req.data)['req_params']
+        self.assertEqual(request['speaker'],ark_plan.DEFAULT_SPEAKER)
+        self.assertTrue(request['audio_params']['enable_subtitle'])
+        self.assertEqual(state['beats'][0]['timing'],'doubao')
         self.assertAlmostEqual(state['beats'][0]['chars'][1][1],.90,places=2)
         wav = self.root / 'voice/x.wav'
         approx, source = state['align_words'](wav, '甲乙')
         self.assertEqual(source,'estimated')
         self.assertGreater(approx[1][1], .70)
-        self.assertEqual(self.script('temp_voice.py',path,'--asr')['beats'][0]['timing'],'qwen')
+        self.assertEqual(self.script('temp_voice.py',path,'--asr')['beats'][0]['timing'],'doubao')
         self.assertEqual(self.http.call_count,1)
-        with self.assertRaises(SystemExit):
-            voice_timing.read_stream([b'data: {"output":{}}'])
+        self.http.side_effect = [io.BytesIO(b'{"code":0,"data":"AAAAAA=="}\n')]
+        with self.assertRaisesRegex(SystemExit,'不完整'):
+            ark_plan.synthesize('甲乙', self.root / 'bad.wav', ark_plan.DEFAULT_SPEAKER, '+0%')
 
     @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'ffmpeg required')
-    def test_nonstream_and_old_cache_realign_without_resynthesis(self):
+    def test_missing_subtitle_and_old_cache_realign_without_resynthesis(self):
         raw = io.BytesIO()
         with wave.open(raw, 'wb') as wav:
             wav.setparams((1, 2, 48000, 0, 'NONE', ''))
             wav.writeframes(b'\x00\x20\x00\xe0' * 24000)
         path = self.root / 'script.json'
         path.write_text(json.dumps({'tts':'qwen', 'lines':[{'id':'x','text':'甲乙'}]}))
-        response = {'output':{'audio':{'url':'https://cdn.invalid/voice.wav'}}}
-        self.http.side_effect = [io.BytesIO(json.dumps(response).encode()), io.BytesIO(raw.getvalue())]
-        os.environ['QWEN_TTS_TIMESTAMPS'] = '0'
+        response = {'code':0,'data':base64.b64encode(raw.getvalue()[44:]).decode()}
+        self.http.side_effect = [io.BytesIO(json.dumps(response).encode()+b'\n{"code":20000000}\n')]
         state = self.script('temp_voice.py', path)
         self.assertEqual(state['beats'][0]['timing'], 'estimated')
-        self.assertNotIn('word_timestamp_enabled', json.loads(self.http.call_args_list[0].args[0].data)['input'])
+        self.assertEqual(self.http.call_args.args[0].full_url,ark_plan.TTS_URL)
         self.assertIsNone(self.http.call_args.args[0].get_header('Authorization'))
         meta = self.root / 'voice/words.json'
         old = json.loads(meta.read_text('utf-8'))
@@ -179,7 +219,7 @@ class ModelPaths(unittest.TestCase):
         old['x']['words'] = [['甲', 0, d/2], ['乙', d/2, d]]
         meta.write_text(json.dumps(old))
         self.assertEqual(self.script('temp_voice.py', path)['beats'][0]['timing'], 'estimated')
-        self.assertEqual(self.http.call_count, 2)
+        self.assertEqual(self.http.call_count, 1)
 
     @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'ffmpeg required')
     def test_new_caption_retimes_cached_voice_and_detects_stale_inputs(self):
@@ -187,8 +227,9 @@ class ModelPaths(unittest.TestCase):
         with wave.open(raw, 'wb') as wav:
             wav.setparams((1, 2, 48000, 0, 'NONE', ''))
             wav.writeframes(b'\x00\x20\x00\xe0' * 24000)
-        self.http.side_effect = [io.BytesIO(json.dumps({'output':{'audio':{
-            'data':base64.b64encode(raw.getvalue()).decode()}}}).encode())]
+        pcm = b'\x00\x20\x00\xe0' * 6000
+        response = {'code':0,'data':base64.b64encode(pcm).decode()}
+        self.http.side_effect = [io.BytesIO(json.dumps(response).encode()+b'\n{"code":20000000}\n')]
         path = self.root / 'script.json'
         def script(text, **fields):
             line = {'id':'x','say':'二零二六','text':text,**fields}
@@ -234,10 +275,11 @@ class ModelPaths(unittest.TestCase):
     def test_explicit_voice_and_edge(self):
         path = self.root / 'script.json'
         for tts, voice, expected in [('edge','zh-CN-YunxiNeural','zh-CN-YunxiNeural'),
-                                     ('qwen','custom-voice','custom-voice'),
-                                     ('qwen','zh-CN-XiaoxiaoNeural','configured')]:
+                                     ('doubao','custom-voice','custom-voice'),
+                                     ('qwen','longanlingxin','configured'),
+                                     ('doubao','zh-CN-XiaoxiaoNeural','configured')]:
             path.write_text(json.dumps(dict(tts=tts,voice=voice,lines=[])))
-            with patch.dict(os.environ, {'QWEN_TTS_VOICE':'configured'}):
+            with patch.dict(os.environ, {'ARK_TTS_SPEAKER':'configured'}):
                 self.assertEqual(self.script('temp_voice.py',path)['VOICE'],expected)
 
     @unittest.skipUnless(shutil.which('ffmpeg'), 'ffmpeg required')

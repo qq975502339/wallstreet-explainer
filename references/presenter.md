@@ -66,7 +66,7 @@
 
 用户没有口播视频、只上传了一张人物图片时，用 `scripts/gen_host.py` 按**她出镜的镜头逐段生成**（不生成一整条长视频）：
 
-1. `script.json` 用 `"tts": "qwen"` 跑 `temp_voice.py` 出配音 + `timeline.json`（没有 `timeline.host`，声音就用这些 TTS wav）。
+1. `script.json` 用 `"tts": "doubao"` 跑 `temp_voice.py` 出火山 Agent Plan 配音 + `timeline.json`（没有 `timeline.host`，声音就用这些 TTS wav）。
 2. 正常写 `film.js`：她出镜的镜头写 `scene:'host'` / `host:'pip'|'window'`（竖屏 `v-host` / 带 `host` 的 `vpro` 组件）。
 3. 老片先运行 `node scripts/new_film.mjs <片> --sync` 更新模板库。`node scripts/render.mjs --dir <片> --host-shots` 导出 `out/host_shots.json`，只列出镜镜头，保留每镜的 `prompt`。文案、时间线、镜头或设计表导出数据变化后要重新导出清单。旧片首次使用新版脚本也要重新导出。显式传入 `--shots` 的手写清单可以没有输入哈希，此时需自行核对时间段。
 4. `python scripts/gen_host.py <片> --image <图> --dry-run` 先检查镜头。去掉 `--dry-run` 后，默认使用 Vidu S3 云端离线 API。脚本按每镜起止时间切出配音，逐镜上传同一张形象图和该镜配音，轮询并下载 MP4，按全局帧号抽到 `assets/clips/host/`，补齐空档并更新 `counts.json` 和 `meta.json`。

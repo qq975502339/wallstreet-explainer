@@ -1,4 +1,6 @@
 <div align="center">
+> **配音和道具生图已迁移到火山引擎 Agent Plan。** 在项目根目录的 `.env.agent-plan.local` 设置 `ARK_AGENT_PLAN_API_KEY`。新片默认使用豆包语音合成 2.0 和 Seedream 5.5 透明贴纸，旧片的 `qwen` 参数会映射到对应的火山服务。Vidu S3 仍使用单独的密钥。详见 [Agent Plan 配置与迁移](references/agent-plan.md)。
+
 
 
 <h1>wallstreet-explainer</h1>

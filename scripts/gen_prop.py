@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Generate one transparent sticker25d prop.
-默认用千问 Token Plan 的 qwen-image-3.0-pro（Key 在项目根目录 .env 的 TOKEN_PLAN_API_KEY）；
+默认使用火山引擎 Agent Plan 的 doubao-seedream-5.5，密钥见 .env.agent-plan.local。
 也可以 --provider codex 用本机 Codex CLI 的生图。
 
   python gen_prop.py <输出目录> <名字> "<东西的描述>" ["<这条片的颜色，英文>"] [--dry-run] [--provider qwen|codex]
@@ -27,7 +27,7 @@ load_env()
 PALETTE = 'warm cream, coral orange and teal'
 
 
-def prompt(subject, palette, provider='qwen'):
+def prompt(subject, palette, provider='seedream'):
     style = (
         'Fixed style sticker25d: 2.5D illustrated sticker, chunky rounded silhouette, '
         'thin dark brown contour, warm soft gradients, light from top left, '
@@ -36,6 +36,12 @@ def prompt(subject, palette, provider='qwen'):
         'Centered, generous margin. No floor, cast shadow, text, numbers, logos, watermark '
         'or additional objects. '
     )
+    if provider == 'seedream':
+        return (f'Create a single isolated 2.5D sticker prop depicting {subject}. '
+                f'Palette: {palette}. ' + style +
+                ' Center the complete silhouette with a small transparent margin on all sides. '
+                'Use a transparent background without a floor or scenery. '
+                'Do not add a title, labels, a watermark or a mockup.')
     if provider == 'codex':
         return (
             'Use your built-in image generation tool to create ONE isolated 1024x1024 PNG '
@@ -99,6 +105,12 @@ def find_image(res):
 
 
 def qwen_generate(request, out_dir, name):
+    """保留旧调用签名，所有道具请求统一走火山 Agent Plan。"""
+    return seedream_generate(request)
+
+
+def _legacy_qwen_generate(request, out_dir, name):
+    """旧版请求实现，仅留作历史格式兼容参考，当前入口不调用。"""
     key = os.environ.get('TOKEN_PLAN_API_KEY', '').strip()
     if not key:
         raise SystemExit('缺少 TOKEN_PLAN_API_KEY：在 wallstreet-explainer/.env 里写 TOKEN_PLAN_API_KEY=sk-sp-...（格式见 .env.example）')
@@ -197,6 +209,14 @@ def make_transparent(raw_path, final_path):
     print(f'透明底：去背景 {100 * (1 - cover):.0f}%，主体占原图 {100 * cover:.0f}%', file=sys.stderr)
 
 
+def seedream_generate(request):
+    import ark_plan
+    data = ark_plan.sticker(request)
+    tmp = Path(tempfile.mkdtemp(prefix='genprop_')) / 'raw.png'
+    tmp.write_bytes(data)
+    return tmp
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('out', type=Path)
@@ -204,10 +224,17 @@ def main():
     parser.add_argument('subject')
     parser.add_argument('palette', nargs='?')
     parser.add_argument('--visual', type=Path, help='使用片目录的 visual.json 中的配色和贯穿元素')
-    parser.add_argument('--provider', choices=['qwen', 'codex'], default=os.environ.get('GEN_PROP_PROVIDER', 'qwen'))
+    parser.add_argument('--provider', choices=['seedream', 'codex', 'qwen'],
+                        default=os.environ.get('GEN_PROP_PROVIDER') or 'seedream',
+                        help='默认 seedream 使用火山方舟 Agent Plan，旧名称 qwen 自动迁移')
     parser.add_argument('--dry-run', action='store_true')
-    parser.add_argument('--keep-raw', action='store_true', help='保留千问直出的白底原图 <名字>.raw.png')
+    parser.add_argument('--keep-raw', action='store_true', help='保留模型生成的原图 <名字>.raw.png')
     args = parser.parse_args()
+    if args.provider == 'qwen':
+        print('旧生图配置 qwen 已迁移至 Seedream 5.5。', file=sys.stderr)
+        args.provider = 'seedream'
+    if args.provider not in ('seedream', 'codex'):
+        parser.error('GEN_PROP_PROVIDER 只能是 seedream 或 codex')
     if not re.fullmatch(r'[\w -]+', args.name) or not args.name.strip():
         parser.error('名字只用中英文、数字、空格、下划线或短横线')
     palette = args.palette
@@ -242,7 +269,7 @@ def main():
                     print(target)
                     return
         raise SystemExit(f'未生成有效 PNG，检查 {logfile}')
-    raw = qwen_generate(request, args.out, args.name)
+    raw = seedream_generate(request)
     try:
         make_transparent(raw, target)
         if args.keep_raw:
@@ -251,7 +278,7 @@ def main():
     except SystemExit:
         fallback = args.out / (args.name + '.raw.png')
         shutil.copyfile(raw, fallback)
-        print(f'抠透明底失败，白底原图留在 {fallback}', file=sys.stderr)
+        print(f'处理透明底失败，原图留在 {fallback}', file=sys.stderr)
         raise
     finally:
         shutil.rmtree(raw.parent, ignore_errors=True)

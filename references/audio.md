@@ -1,4 +1,6 @@
 # 声音
+> **当前默认配音为火山引擎 Agent Plan 豆包语音合成 2.0。** 新片使用 `"tts": "doubao"`，默认音色为 `zh_female_vv_uranus_bigtts`。旧的 `qwen` 配置会自动映射到豆包，旧版千问密钥与音色说明已停用。配置见 [火山引擎 Agent Plan](agent-plan.md)。
+
 
 ## 文案（配音之前）
 
