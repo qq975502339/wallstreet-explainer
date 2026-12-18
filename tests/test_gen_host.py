@@ -254,8 +254,10 @@ class HostTests(unittest.TestCase):
         segments = [{'time_range': [0, 3], 'prompt': 'Smile.'}, {'time_range': [3, 6.5], 'prompt': 'Nod.'}]
         self.shots.write_text(json.dumps([dict(t0=0, t1=6.3, prompt=segments)]))
         self.invoke('--vidu-local', 'repo', '--dry-run')
-        with patch('subprocess.run') as call:
+        keys = {'ARK_API_KEY': 'image-test-key', 'VOLC_SPEECH_API_KEY': 'speech-test-key'}
+        with patch.dict(os.environ, keys), patch('subprocess.run') as call:
             v.run_cli(self.film, 'mini', self.image, 'speech.wav', segments, 6.3, self.film / 'output.mp4')
+        self.assertTrue(keys.keys().isdisjoint(call.call_args.kwargs['env']))
         argv = call.call_args.args[0]
         self.assertEqual(argv[argv.index('--duration') + 1], '6.5')
         self.assertEqual(json.loads((self.film / 'prompt.json').read_text('utf8')), segments)

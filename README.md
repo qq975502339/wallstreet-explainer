@@ -1,5 +1,5 @@
 <div align="center">
-> **配音和道具生图已迁移到火山引擎 Agent Plan。** 在项目根目录的 `.env.agent-plan.local` 设置 `ARK_AGENT_PLAN_API_KEY`。新片默认使用豆包语音合成 2.0 和 Seedream 5.5 透明贴纸，旧片的 `qwen` 参数会映射到对应的火山服务。Vidu S3 仍使用单独的密钥。详见 [Agent Plan 配置与迁移](references/agent-plan.md)。
+> **配音和道具生图按量计费。** 在项目根目录的 `.env.volc.local` 配置 `VOLC_SPEECH_API_KEY` 和 `ARK_API_KEY`。默认使用豆包语音合成 3.0 和 Seedream 5.5 透明贴纸。Vidu S3 仍使用单独的密钥。详见 [火山服务配置](references/volc-media.md)。
 
 
 
@@ -72,7 +72,7 @@
 给它一个选题，它会自己写文案、找素材、配音、出片：
 
 - 有口播视频（真人或数字人），就围着人做：证据挂在人身后的墙上，讲细节时人缩到角上的小窗。
-- 只有一张人物图片时，用千问 Token Plan 配音（`qwen-audio-3.0-tts-plus` 龙安灵心），默认由 Vidu S3 离线 API 按出镜镜头逐段生成。单镜时长跟随配音，默认发送表情和手势时间轴，横竖屏均可。原 AutoDL MiniMax 路线加 `--provider minimax`，仍要求每镜 <15 秒。详见[数字人出镜](references/presenter.md)。
+- 只有一张人物图片时，用豆包语音合成 3.0 配音，默认由 Vidu S3 离线 API 按出镜镜头逐段生成。单镜时长跟随配音，默认发送表情和手势时间轴，横竖屏均可。原 AutoDL MiniMax 路线加 `--provider minimax`，仍要求每镜 <15 秒。详见[数字人出镜](references/presenter.md)。
 - 没有口播视频，就把新闻里的当事人抠出来，站在大字前面。
 - 素材自己去视频网站找，新闻网页自己截，关键句刷黄。
 - 数字和钱的关系用大字、柱子、图表演出来。
@@ -105,7 +105,7 @@ npm install && npx playwright install chromium
 用 wallstreet-explainer 做一条 1 分钟的片子，讲 AI 到底有多烧钱
 ```
 
-有口播视频就一起发给它。没有的话，它先用 `edge-tts` 临时配音（也可以在 `script.json` 写 `"tts": "qwen"` 改用千问 Token Plan 的 `qwen-audio-3.0-tts-plus` 龙安灵心音色），画面定了再换成你的配音。上传一张人物图片 + 文案时，可用 `scripts/gen_host.py` 逐镜生成数字人出镜片段（配置见 `.env.example`：千问 Token Plan、Vidu S3 或 AutoDL）。生成道具贴纸默认用千问 `qwen-image-3.0-pro`，`--provider codex` 退回本机 Codex CLI。密钥统一放项目根目录 `.env`（不进仓库）。
+有口播视频就一起发给它。没有视频时，默认用豆包语音合成 3.0 按量配音，也可以在 `script.json` 写 `"tts": "edge"` 使用 edge-tts。上传一张人物图片和文案后，可用 `scripts/gen_host.py` 逐镜生成数字人出镜片段。道具贴纸默认使用 Seedream 5.5，`--provider codex` 改用本机 Codex CLI。详见[配置与计费](references/volc-media.md)。
 
 也可以手动建一个新片目录：横屏跑 `node scripts/new_film.mjs <目录>`，竖屏加 `--vertical`（`--demo-v` 可以先看全部竖屏场景长什么样）。
 
@@ -116,7 +116,7 @@ npm install && npx playwright install chromium
 | 问题 | 办法 |
 | :--- | :--- |
 | `yt-dlp`、`edge-tts` 报 403 | 更新 yt-dlp / `pip install -U edge-tts`；`footage.py` 优先用桌面端 `C:\Users\DELL\Desktop\yt-dlp\yt-dlp.exe`（自动带同目录 `yt-dlp.conf` 的 cookies），可用 `.env` 的 `YTDLP_BIN` 改路径 |
-| 千问 TTS / 生图报 401 或缺少 Key | 在项目根目录 `.env` 写 `TOKEN_PLAN_API_KEY=sk-sp-...`，模板见 `.env.example` |
+| 配音或生图报 401、缺少密钥 | 按[火山服务配置](references/volc-media.md)核对对应服务的密钥、开通状态和环境变量，旧套餐密钥不能通用 |
 | 数字人生成 | 默认配置 `VIDU_API_KEY`（国内站），使用 Vidu S3 云端离线版，`--dry-run` 查看动作，`--auto-motion` 改由平台自动安排。已有官方推理环境时可用 `--vidu-local` 按[官方动作提示词](references/vidu-s3/s3-avatar-prompt-writing/SKILL.md)控制表演。备用 MiniMax 使用 `AUTODL_API_KEY`。 |
 | 抠人报错 | 装 `onnxruntime-gpu`（N 卡）或 `onnxruntime` |
 | 逐字对齐太慢 | 用 N 卡跑 `faster-whisper`，或设 `WHISPER_MODEL` 指本地模型 |

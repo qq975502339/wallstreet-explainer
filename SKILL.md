@@ -1,6 +1,6 @@
 ---
 name: wallstreet-explainer
-description: 华尔街式的财经/科技解读短片（1–3 分钟，16:9 横屏和 9:16 竖屏两种画幅，风格学自小Lin说；用户说竖屏、9:16、小红书、抖音、手机看，就走竖屏版 kit/VERTICAL.md：29 个 v- 场景照着填），两种模式按有没有真人视频自动选：用户给了口播视频（真人或数字人，一个机位）就走真人口播模式——她是片子的"地面"，证据挂到她身后的墙上、关键词她身后换成织物舞台和巨字、讲证据时缩进圆窗或竖窗再长回全屏；没给就走无人动效包装模式——当事人实拍抠像站在巨字前面；用户只给一张人物图片时，可以用千问 TTS 配音 + Vidu S3 离线数字人按出镜镜头逐段生成口播。两种模式共用：真实的人、新闻原文和官方画面作证据，图形（照片圆盘、金色大数字、柱子、图表、金价线、因果链）只演钱和关系，细斜纹深蓝织物底，克制的 2.5D，每一镜接住上一镜。模板档（镜头表 + render.mjs --check 自检）和手写档。工具：桌面端 yt-dlp 找片下片、新闻截图和荧光笔、逐帧抠像、口播逐字对齐、配音时间线（edge 或千问 Token Plan）、千问/Codex 生图、数字人按出镜镜头生成、逐帧渲染、合成音效、混音。用户说"wallstreet-explainer""wallstreet-presenter""像《AI到底有多烧钱》那样""做一条财经/科技解读""真人口播财经""小Lin说那种""我有口播视频，帮我包装成财经解读""把一笔账讲清楚""我上传一张图生成数字人讲解"时使用。
+description: 华尔街式的财经/科技解读短片（1–3 分钟，16:9 横屏和 9:16 竖屏两种画幅，风格学自小Lin说；用户说竖屏、9:16、小红书、抖音、手机看，就走竖屏版 kit/VERTICAL.md：29 个 v- 场景照着填），两种模式按有没有真人视频自动选：用户给了口播视频（真人或数字人，一个机位）就走真人口播模式——她是片子的"地面"，证据挂到她身后的墙上、关键词她身后换成织物舞台和巨字、讲证据时缩进圆窗或竖窗再长回全屏；没给就走无人动效包装模式——当事人实拍抠像站在巨字前面；用户只给一张人物图片时，可以用豆包语音合成 3.0 配音 + Vidu S3 离线数字人按出镜镜头逐段生成口播。两种模式共用：真实的人、新闻原文和官方画面作证据，图形（照片圆盘、金色大数字、柱子、图表、金价线、因果链）只演钱和关系，细斜纹深蓝织物底，克制的 2.5D，每一镜接住上一镜。模板档（镜头表 + render.mjs --check 自检）和手写档。工具：桌面端 yt-dlp 找片下片、新闻截图和荧光笔、逐帧抠像、口播逐字对齐、配音时间线（豆包或 edge）、Seedream/Codex 生图、数字人按出镜镜头生成、逐帧渲染、合成音效、混音。用户说"wallstreet-explainer""wallstreet-presenter""像《AI到底有多烧钱》那样""做一条财经/科技解读""真人口播财经""小Lin说那种""我有口播视频，帮我包装成财经解读""把一笔账讲清楚""我上传一张图生成数字人讲解"时使用。
 ---
 
 # 华尔街式财经解读（wallstreet-explainer）
@@ -71,8 +71,8 @@ python scripts/mix.py <片子目录> --check
 ```
 node scripts/new_film.mjs <片子目录> [--vertical]
 （把用户上传的图片放进 <片子目录>/assets/host/portrait.png）
-（script.json 顶层写 "tts":"qwen", "voice":"longanlingxin"；Key 放项目根目录 .env 的 TOKEN_PLAN_API_KEY）
-python scripts/temp_voice.py <片子目录>/script.json       # 千问 TTS 出每句 wav + timeline.json（没有 timeline.host，混音用这些 wav）
+（script.json 顶层写 "tts":"doubao"，语音密钥 VOLC_SPEECH_API_KEY 放在项目根目录 .env.volc.local）
+python scripts/temp_voice.py <片子目录>/script.json       # 豆包语音合成 3.0 出每句 wav + timeline.json（没有 timeline.host，混音用这些 wav）
 （写 film.js：她出镜的镜头照常写 scene:'host' / host:'pip'|'window'（竖屏 v-host / 带 host 的 vpro 组件））
 node scripts/render.mjs --dir <片子目录> --host-shots      # 导出 out/host_shots.json，只列她出镜的镜头
 python scripts/gen_host.py <片子目录> --image <片子目录>/assets/host/portrait.png   # 可先加 --dry-run 看镜头和时长
@@ -84,7 +84,7 @@ python scripts/mix.py <片子目录> --check                   # 声音还是 te
 - **表演与画幅**：默认云端使用高表达力表演时间轴。按 [出镜流程](references/presenter.md) 和 [动作指南](references/vidu-s3/s3-avatar-prompt-writing/references/prompt-writing.md) 读取首帧与实际口播，给每个出镜镜头写 `prompt` 数组，每段写清眼神、表情、一个主动作及收势，呼应反问、转折和数据重音。云端使用简短动作指令，不直接粘贴七段式长文。漏写时脚本根据台词和逐字时间自动补全。`--dry-run` 检查每镜动作，避免反复点头、手势出框。使用已安装的官方开源版 `--vidu-local` 时，先读 [官方提示词](references/vidu-s3/s3-avatar-prompt-writing/SKILL.md) 和 [详细指南](references/vidu-s3/s3-avatar-prompt-writing/references/prompt-writing.md)，按每镜首帧、语气和动作设计英文提示词序列，写入这一镜的 `prompt`。详见 [出镜流程](references/presenter.md)。横竖屏从 `index.html` 判断，选择与目标画幅一致的图片，竖屏输出 1080×1920。
 - **帧号对齐**：生成片段抽成 `assets/clips/host/NNNN.jpg`，按 `timeline.json` 的 fps 写全局帧号（没出镜的时段用相邻帧顶住），更新 `counts.json`；已生成的镜头按图片/音频/提示词哈希复用，中断后重跑会续查 `task_id`。
 - 挂墙照片、身后换世界（`swap`）、竖屏 `behind` 需要她的逐帧抠像：生成帧之后再跑 `matte.py` + `matte_clean.py`（或先用不依赖抠像的 `scene:'host'` / `pip` / `window`）。
-- 火山引擎 Agent Plan 负责配音和道具生图。项目根目录 `.env.agent-plan.local` 配置 `ARK_AGENT_PLAN_API_KEY`，不要把密钥写入脚本、命令行或提交记录。新片默认 `"tts": "doubao"`、道具 `--provider seedream`，统一 `sticker25d` 画风。旧片的 `qwen` 参数会转到火山。详见 [火山引擎配置](references/agent-plan.md)。
+- 配音和道具使用火山按量接口。项目根目录 `.env.volc.local` 配置 `VOLC_SPEECH_API_KEY` 和 `ARK_API_KEY`。新片默认 `"tts": "doubao"`、道具 `--provider seedream`，统一 `sticker25d` 画风。Seedream 5.5 请求 1600×1600，输出必须小于 261 万像素。详见 [火山引擎配置](references/volc-media.md)。
 - 项目根目录 `.env` 内的 `VIDU_API_KEY` 用于 Vidu 云端离线生成。只检查镜头用 `--dry-run`，验证本地视频与配音是否匹配用 `--offline --dry-run`，通过后用 `--offline` 抽帧。不要跳过未完成任务或缓存不匹配的提示。备用 MiniMax 使用 `AUTODL_API_KEY`，详情见 `.env.example`。
 
 ## 这份 skill 是什么
@@ -221,12 +221,12 @@ node scripts/render.mjs --dir <片子目录> --video --h 720
 | `stage25d.js` | 页面里用的小工具：分层相机 `camPath`/`L`、关键帧机位 `camKeys`、3D 桌面 `desk3d`、方向运动模糊、景深、抠像跟人 `cutP`、巨字 `mega`、眉题、实拍退成底、按十亿取整。只是工具函数，不是镜头 |
 | `film_base.js` | 底座：读时间线、`cue(句,'词')` 取时刻、实拍取帧、`shot()` 登记镜头、按时刻找镜头、字幕、预加载。镜头有空档、实拍没登记、找不到字时直接报错。模板档也搭在它上面 |
 | `moves.js` | 手法库：横推换人、人身后换背景、巨字随话翻、卡片冒出来、画框推满屏、甩进来、倒成桌面、钉住换实拍、证据小卡、虚化当底、推过镜头、累加滚数。只管动作，画面由片子传。手写档直接调用，调用要写 `why`；模板档的接法也是用它做的 |
-| `temp_voice.py` | `script.json` → 临时配音和 `timeline.json`（每个字的时刻、原声插段、片名位置）。默认 `tts:'doubao'` 使用火山 Agent Plan 的豆包语音合成 2.0，优先使用原生时间戳。显式设置 `tts:'edge'` 可使用 edge-tts。有正式配音时自动换上，`--asr` 重新对齐 |
+| `temp_voice.py` | `script.json` → 临时配音和 `timeline.json`。默认 `tts:'doubao'` 使用豆包语音合成 3.0，优先使用原生时间戳。显式设置 `tts:'edge'` 可使用 edge-tts。有正式配音时自动换上，`--asr` 重新对齐 |
 | `render.mjs` | 逐帧渲染：`--check` 查镜头表（模板档，几秒，不渲染）、`--host-shots` 导出她出镜的镜头 `out/host_shots.json`、`--sheet` 每镜三帧拼图、`--stills` 看帧、`--video --range` 渲一段、`--h 1080` 出成片（渲完自动报“第几秒画面是空的”）；`--moves [--prev 上一条/out/moves.json]` 查手法用量 |
 | `strip.py` | 连续帧拼图：一个动作 8 张，查静帧看不出来的穿帮；也用来拆参考片的动作 |
 | `sheet.py` | `--stills` 渲出来的单帧拼成联系表：`python sheet.py <单帧目录> <输出.jpg> <列数> <每格宽> t1,t2,…`；和参考片并排对照用 |
 | `cut_img.py` | 把一张图里的人或东西抠成透明 PNG（本机 isnet 模型，不联网）：`python cut_img.py <图> <输出.png> [最长边]`；`vp-person` 的人像、`props` 的道具都用它 |
-| `gen_prop.py` | 生成一张 sticker25d 透明道具：默认用千问 Token Plan `qwen-image-3.0-pro`（Key 读 `.env` 的 `TOKEN_PLAN_API_KEY`；白底生图后自动抠成透明 PNG），`--provider codex` 可退回本机 Codex CLI 生图。`python gen_prop.py <输出目录> <名字> "<东西的描述>" ["<这条片的颜色，英文>"] [--dry-run]` |
+| `gen_prop.py` | 生成一张 sticker25d 透明道具。默认用 Seedream 5.5 按量生图，`--provider codex` 可改用本机 Codex CLI。`python gen_prop.py <输出目录> <名字> "<东西的描述>" ["<这条片的颜色，英文>"] [--dry-run]` |
 | `gen_host.py` | 按出镜镜头生成数字人并更新帧、`counts.json` 和 `meta.json`。默认 Vidu S3 云端离线版，`--vidu-local <仓库目录>` 使用官方开源 CLI，`--provider minimax` 使用 AutoDL。 |
 | `pick_accent.py` | 从她的一帧或主图里挑强调色：`python pick_accent.py <图>`，给 `KIT_VPRO.theme({accent})` 用 |
 | `motion_check.py` | 镜头运动自检：画面完全不动的时间、定住次数、镜头在动的时间、前后层、推拉比，和参考片的区间比 |
@@ -241,7 +241,7 @@ node scripts/render.mjs --dir <片子目录> --video --h 720
 
 ## 配音：先用临时语音
 
-- 先用 `temp_voice.py` 出临时配音，排出时间线，画面照它做。默认 edge-tts（`zh-CN-YunxiNeural`）；要千问 Token Plan 的 `qwen-audio-3.0-tts-plus` 龙安灵心音色，在 `script.json` 顶层写 `"tts": "qwen"`（或 `"voice": "longanlingxin"` 自动识别），并在项目根目录 `.env` 写 `TOKEN_PLAN_API_KEY=sk-sp-...`（模板见 `.env.example`）。龙安灵心优先使用流式字级时间戳，缺失时用 faster-whisper 对齐。`timeline.json` 中标为 `timing: "estimated"` 的句子按有声区间估时，交片前核对重音与停顿。
+- 用 `temp_voice.py` 出配音和时间线。默认豆包语音合成 3.0，优先使用原生字词时间戳。缺少有效时间戳时用 faster-whisper 对齐。`timeline.json` 中标为 `timing: "estimated"` 的句子按有声区间估时，交片前核对重音与停顿。
 - 文案和画面都定了，再换正式配音（任何 TTS、克隆音色或真人录音都可以）：每句存成 `voice/<id>.final.wav`，跑 `temp_voice.py script.json --asr`。
 - 配音一律：切掉首尾静音、保持原速、句间停顿只由 `gap` 决定。不要事后用 atempo 加速，切掉静音以后再加速会很急促。
-- 项目根目录 `.env`（不进仓库）统一放密钥：`TOKEN_PLAN_API_KEY` 给千问 TTS/生图，`VIDU_*` 给 Vidu S3，`AUTODL_*` 给 MiniMax；模板见 `.env.example`。已经存在的系统环境变量优先。
+- 语音和图片密钥放在 `.env.volc.local`。Vidu S3 的 `VIDU_*` 和 MiniMax 的 `AUTODL_*` 仍放在 `.env`，模板见 `.env.example`。不要提交密钥。

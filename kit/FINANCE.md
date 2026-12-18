@@ -50,7 +50,7 @@ elements: [
 - prop 和 coinflow 用 img。可用 path 指定两点以上的折线，orient 沿路径转向，rotate 为角度，scaleTo 表示结束缩放，alt 配 swapAt 切图。copies、dt 控制数量和间隔，loop 与 stay 互斥，gap 是循环间隔，fadeEnd 表示到达后淡出。
 - photo、logo、flag、icon 用真实图片或图标。people、stack 用 n 重复排列。arrow 用 from 和 to，scribble 可画 circle、box、under、strike。
 - tag、stamp、concept、card、entity、bubble、comment 用 text。slider 另填 min、max、a、b、unit。位置 x、y 表示中心，w、h 表示宽高。
-- 生成单张贴纸可用 `python scripts/gen_prop.py raw order "a single receipt with a check mark"`，默认调千问 Token Plan `qwen-image-3.0-pro`（Key 在项目根目录 `.env` 的 `TOKEN_PLAN_API_KEY`；白底生成后自动抠成透明 PNG），加 `--provider codex` 才用本机 Codex 生图额度。用 `python scripts/prop_prep.py raw/order.png --out coffee/assets/img` 整理透明边界与尺寸，需 Pillow，输出清单 props.json。
+- 生成单张贴纸可用 `python scripts/gen_prop.py raw order "a single receipt with a check mark"`，默认用 Seedream 5.5 按量生成透明 PNG（项目根目录 `.env.volc.local` 的 `ARK_API_KEY`），加 `--provider codex` 才用本机 Codex 生图额度。用 `python scripts/prop_prep.py raw/order.png --out coffee/assets/img` 整理透明边界与尺寸，需 Pillow，输出清单 props.json。
 - 查标志用 `python scripts/commons_logo.py coffee/assets/logos "品牌=File:文件名.svg"`。查照片用 `python scripts/commons_photo.py search "关键词"`，核实后用 `get "File:文件名.jpg" coffee/assets/img/photo.jpg` 下载。保留 CREDITS.txt 或照片旁的 JSON，核对主体、署名与许可。禁止用生成图冒充实证。
 
 ## 原文标注

@@ -37,5 +37,14 @@ def load_env(path=None):
     path = Path(path) if path else ROOT / '.env'
     values = parse_env(path)
     for key, value in values.items():
-        os.environ.setdefault(key, value)
+        # 两个按量密钥由 volc_media 单独读取，避免 .env 覆盖专用文件或传给子进程。
+        if key.upper() not in ('ARK_API_KEY', 'VOLC_SPEECH_API_KEY'):
+            os.environ.setdefault(key, value)
     return values
+
+
+def external_env():
+    """第三方上传命令和生图 CLI 不需要项目的服务密钥。"""
+    private = {'AUTODL_API_KEY', 'TOKEN_PLAN_API_KEY', 'ARK_AGENT_PLAN_API_KEY',
+               'ARK_API_KEY', 'VOLC_SPEECH_API_KEY', 'VIDU_API_KEY', 'AUTODL_UPLOAD_AUTHORIZATION'}
+    return {k: v for k, v in os.environ.items() if k.upper() not in private}

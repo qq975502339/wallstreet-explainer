@@ -1,5 +1,5 @@
 # 声音
-> **当前默认配音为火山引擎 Agent Plan 豆包语音合成 2.0。** 新片使用 `"tts": "doubao"`，默认音色为 `zh_female_vv_uranus_bigtts`。旧的 `qwen` 配置会自动映射到豆包，旧版千问密钥与音色说明已停用。配置见 [火山引擎 Agent Plan](agent-plan.md)。
+> **当前默认配音为豆包语音合成 3.0。** 新片使用 `"tts": "doubao"`，默认音色为 `multi_female_tuanzi_v3_uranus_bigtts`。旧的 `qwen` 配置会自动映射到豆包。配置见 [火山服务配置](volc-media.md)。
 
 
 ## 文案（配音之前）
@@ -11,9 +11,9 @@
 
 ## 配音：先用临时语音
 
-**第一步：临时配音**（`scripts/temp_voice.py`）。默认用免费的 edge-tts（“云希” `zh-CN-YunxiNeural`）给每句话出一条，同时生成 `timeline.json`，里面有每个字的时刻、原声插段和片名的位置。画面全部挂在这些字的时刻上（`cue(句id, '词')`），所以后面换了配音，画面会自动顺延。
+**第一步：临时配音**（`scripts/temp_voice.py`）。默认用豆包语音合成 3.0（也可指定 `"tts": "edge"`）给每句话出一条，同时生成 `timeline.json`，里面有每个字的时刻、原声插段和片名的位置。画面全部挂在这些字的时刻上（`cue(句id, '词')`），所以后面换了配音，画面会自动顺延。
 
-也可以用千问 Token Plan 的 `qwen-audio-3.0-tts-plus`（龙安灵心音色）：在 `script.json` 顶层写 `"tts": "qwen"`（不写 `voice` 时默认 `longanlingxin`，也可写环境变量 `QWEN_TTS_VOICE` / `QWEN_TTS_MODEL` 覆盖），并在项目根目录 `.env` 写 `TOKEN_PLAN_API_KEY=sk-sp-...`（模板 `.env.example`）。切换到千问时，模板残留的 Edge 音色会改用千问配置。龙安灵心默认请求流式字级时间戳，网关只支持整段音频时可设 `QWEN_TTS_TIMESTAMPS=0`。缺少有效时间戳时，脚本先尝试 faster-whisper，再按实际有声区间估时。`timeline.json` 每句的 `timing` 标记来源，`estimated` 表示需要检查。装好识别模型后可用 `temp_voice.py script.json --asr` 对已有音频重新对齐。`rate` 支持 `"+10%"` 这种写法。
+豆包请求流式字词时间戳。脚本扣除裁掉的前导静音，再把词内时长分配到各字，标点用邻近字插值。缺少有效时间戳时，先尝试 faster-whisper，再按实际有声区间估时。`timeline.json` 每句的 `timing` 标记来源，`estimated` 表示需要检查。装好识别模型后可用 `temp_voice.py script.json --asr` 对已有音频重新对齐，保留有效的豆包原生时间戳。`rate` 支持 `"+10%"` 这种写法。
 
 **第二步：正式配音**（文案和画面都定了以后）。正式配音可以是任何 TTS、克隆音色或真人录音，每句存成 `voice/<句子id>.final.wav`，然后：
 

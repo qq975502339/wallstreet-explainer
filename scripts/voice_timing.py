@@ -84,8 +84,13 @@ def estimate(wav, caption):
         raise ValueError(f'{wav} 没有可用人声，请检查配音')
     chars = [c for c in caption if not c.isspace()]
     weights = np.array([1. if c.isalnum() else .12 for c in chars])
-    starts = (weights.cumsum() - weights) / weights.sum() * len(active)
-    times = [(active[int(x)] + x % 1) * step / rate for x in starts]
+    # 最后一帧可能只有几个采样点，不能把它当成完整的 20ms。
+    lengths = np.minimum(step, len(samples) - active * step)
+    ends = lengths.cumsum()
+    starts = (weights.cumsum() - weights) / weights.sum() * ends[-1]
+    slots = np.searchsorted(ends, starts, side='right')
+    times = (active[slots] * step + starts - (ends - lengths)[slots]) / rate
+    times = times.tolist()
     duration = len(samples) / rate
     return [[c, min(float(t), duration), min(float(end), duration)]
             for c, t, end in zip(chars, times, times[1:] + [duration])]

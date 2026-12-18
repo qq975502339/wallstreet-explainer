@@ -5,7 +5,7 @@
                      [--provider vidu|minimax] [--auto-motion] [--resolution 720p|1080p|2K] [--prompt "..."] [--redo] [--offline]
 
 流程：
-  1. 写 script.json（顶层 "tts":"doubao"，默认火山 Agent Plan 配音），跑 python scripts/temp_voice.py <片>/script.json
+  1. 写 script.json（顶层 "tts":"doubao"，默认豆包语音合成 3.0），跑 python scripts/temp_voice.py <片>/script.json
      → voice/<id>.wav + timeline.json（每句的时间；这时片子还没有 timeline.host，混音会用这些 TTS wav）
   2. 写 film.js：她出镜的镜头照常写 scene:'host' / host:'pip'|'window' / v-host / 带 host 的组件
   3. node scripts/render.mjs --dir <片> --host-shots
@@ -58,7 +58,7 @@ from pathlib import Path
 
 import host_motion
 import vidu_avatar as vidu
-from env_util import load_env
+from env_util import external_env, load_env
 
 load_env()
 
@@ -253,10 +253,8 @@ def upload_file(path, cache):
     if cmd:
         quote = (lambda s: '"' + str(s).replace('"', '\\"') + '"') if os.name == 'nt' else shlex.quote
         full = cmd.replace('{path}', quote(path)) if '{path}' in cmd else f'{cmd} {quote(path)}'
-        env = {k: v for k, v in os.environ.items()
-               if k.upper() not in {'AUTODL_API_KEY', 'TOKEN_PLAN_API_KEY', 'ARK_AGENT_PLAN_API_KEY', 'VIDU_API_KEY'}}
         res = subprocess.run(full, shell=True, capture_output=True, text=True, encoding='utf-8',
-                             errors='replace', timeout=900, env=env)
+                             errors='replace', timeout=900, env=external_env())
         if res.returncode != 0:
             raise SystemExit(f'素材上传命令失败（{res.returncode}）')
         url = looks_like_url(res.stdout)

@@ -9,6 +9,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from env_util import external_env
+
 MODEL = 'vidu-s3'
 RESOLUTIONS = ('720p', '1080p', '2K')
 
@@ -140,4 +142,4 @@ def run_cli(root: Path, variant, image, audio, prompt, duration, output):
     subprocess.run(['bash', 'scripts/run_avatar.sh', '--variant', variant,
                     '--image', str(image), '--audio', str(audio), '--prompt-file', str(prompt_file),
                     '--duration', str(cli_duration(duration)), '--output', str(output)],
-                   cwd=root, check=True)
+                   cwd=root, check=True, env=external_env())
