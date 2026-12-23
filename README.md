@@ -61,9 +61,9 @@
 
 说「竖屏」「9:16」「手机上看」就走竖屏；给了口播视频就走真人口播，没给就走无人出镜。
 
-竖屏版（`v2.7`）有 20 个现成的 `vpro` 组件，一个主强调色（从口播画面里取）配三个伴色，加上会动的道具（真东西的抠图或生图）。下面是其中 12 个图形组件的样张，全部见 [`kit/VERTICAL.md`](kit/VERTICAL.md)：
+竖屏版默认使用吉卜力水彩，包括 29 个 `v-*` 场景和 20 个 `vp-*` 精装组件。暮色和纸面共用固定的青绿、暖金、玫瑰和叶绿色板，标题使用随工程复制的思源宋体。组件参数见 [`kit/VERTICAL.md`](kit/VERTICAL.md)。
 
-<img src="examples/vpro-gallery/gallery12.jpg" alt="竖屏图形组件样张" width="100%">
+<img src="previews/ghibli-vertical/render/vpro-sheet-1.jpg" alt="竖屏水彩组件样张" width="100%">
 
 ---
 
@@ -93,7 +93,7 @@ pip install -r requirements.txt
 npm install && npx playwright install chromium
 ```
 
-字体要自己下，放进 `fonts/`：MiSans、阿里妈妈数黑体、Bebas Neue、Montserrat、Noto Sans SC。文件名和 `kit/kit.css` 里的对上。
+MiSans、阿里妈妈数黑体、Bebas Neue、Montserrat、Noto Sans SC 放进 `fonts/`，文件名和 `kit/kit.css` 对齐。竖屏的思源宋体随 `new_film.mjs --vertical` / `--demo-v` 复制到 `assets/kit/fonts/`。
 
 ---
 
@@ -107,7 +107,7 @@ npm install && npx playwright install chromium
 
 有口播视频就一起发给它。没有视频时，默认用豆包语音合成 3.0 按量配音，也可以在 `script.json` 写 `"tts": "edge"` 使用 edge-tts。上传一张人物图片和文案后，可用 `scripts/gen_host.py` 逐镜生成数字人出镜片段。道具贴纸默认使用 Seedream 5.5，`--provider codex` 改用本机 Codex CLI。详见[配置与计费](references/volc-media.md)。
 
-也可以手动建一个新片目录：横屏跑 `node scripts/new_film.mjs <目录>`，竖屏加 `--vertical`（`--demo-v` 可以先看全部竖屏场景长什么样）。
+也可以手动建一个新片目录。横屏跑 `node scripts/new_film.mjs <目录>`，竖屏加 `--vertical`。`--demo-v` 可查看无人出镜的基础场景。用 `node tests/vertical.mjs <截图目录>` 可以用 Chromium 检查全部 49 个竖屏组件并保存截图。
 
 ---
 

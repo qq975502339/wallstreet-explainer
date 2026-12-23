@@ -1,12 +1,11 @@
 // vpro.js —— 竖屏"精装"组件（v2.6，2026-11-20）。载入顺序：vert.js 后面；样式在 vpro.css。
 // 来历：《英伟达拒绝老黄回归》竖屏改了九版，用户点头的那一版（examples/nvda-vertical/）。对标小Lin说竖屏片量出来、试出来的五条：
-//   1 口播画面保持亮，不压黑          2 强调色从口播画面里取（她的衣服、布景），全片一套颜色、一种卡
+//   1 口播画面保持亮，不压黑          2 全片使用固定的吉卜力水彩色板
 //   3 东西做大、敢出框                4 会动的是真东西的抠图或生图道具，不用代码画
 //   5 每样东西只做一个有意思的动作，落定后一个像素不动（不弹、不晃、不飘、镜头不顿）
 // 二十个组件，有她没她都能用：前 8 个是讲故事的（有口播时她是底），后 12 个是算账、比较、引用、分段的图形镜头（有口播时她在角上的圆头像里）。
-// 有口播素材就垫她的实拍，没有（或写 host:false）就垫 bg 那张图。一条片里每个组件最多用一两次，进场别重复。
-// 用法：film.js 里 await KIT_VERT.use(K,{…}) 之后写一句 KIT_VPRO.theme({accent:'#8a86ee'})，主色取自口播画面；然后镜头表里写 scene:'vp-words' 这些。
-// 颜色：一个主色（卡的底、细边、大字）+ 三个伴色（青绿、杏橙、天蓝，按主色自动配、饱和度压低，theme({palette:[…]}) 可以自己定）。
+// 有口播素材就垫她的实拍；没有（或写 host:false）就用 KIT_VERT 的底板，单镜可以写 bg 垫图。
+// 用法：film.js 里 await KIT_VERT.use(K,{…}) 后在镜头表里写 scene:'vp-words' 等组件名。
 //       图形镜头里每样东西轮着用这四个颜色（每项写 c:0–3 可以指定），所以一屏不是一个颜色，但都在一个家族里。
 (()=>{
 const {S,W,ZH,A,plain,fitH,fitU,fitN,hostBox,avatar,roomSrc,HOST}=KIT_VERT;
@@ -19,17 +18,12 @@ const io=k=>{k=c01(k);return k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;};   // 推镜�
 const tail=(tau,half=.14)=>tau<=0?0:1-Math.pow(.5,tau/half);          // 急冲进来、拖长尾巴（参考片名卡量的：剩余距离每 0.14 秒减半）
 const wipe=k=>`clip-path:inset(-20% ${f1(100*(1-k))}% -20% -5%)`;
 
-// ---------- 主题：给一个强调色，其余自己配 ----------
-const hex=c=>{const m=/^#([0-9a-f]{6})$/i.exec(c);if(!m)throw Error(`KIT_VPRO.theme：颜色要写成 '#8a86ee' 这样，收到 ${c}`);return [0,2,4].map(i=>parseInt(m[1].slice(i,i+2),16));};
-const mix=(a,b,k)=>'#'+hex(a).map((v,i)=>Math.round(lerp(v,hex(b)[i],k)).toString(16).padStart(2,'0')).join('');
+// ---------- 固定水彩色板 ----------
 const TH={};let PUFF={};
-const hsv2hex=(h,sv,v)=>{h=((h%360)+360)%360;const f=n=>{const k=(n+h/60)%6;return Math.round(255*(v-v*sv*Math.max(0,Math.min(k,4-k,1))));};return '#'+[f(5),f(3),f(1)].map(x=>x.toString(16).padStart(2,'0')).join('');};
-const hueOf=c=>{const [r,g,b]=hex(c).map(x=>x/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(!d)return 0;return 60*(mx===r?((g-b)/d+6)%6:mx===g?(b-r)/d+2:(r-g)/d+4);};
-const tri=c=>({b:c,hi:mix(c,'#ffffff',.62),lo:mix(c,'#05061c',.56)});
 // 第 i 样东西用第几个颜色：0 主色，1–3 伴色，轮着用
 const KV=i=>{const k=TH.pal[((i%TH.pal.length)+TH.pal.length)%TH.pal.length];return `--k:${k.b};--kh:${k.hi};--kl:${k.lo};`;};
 // 吉卜力水彩固定色板：青绿主色、暖金高亮、玫瑰警示、叶绿辅助、天青点缀；不读 accent / palette / bg
-function theme(o={}){
+function theme(){
  const a='#3f7a6e';
  Object.assign(TH,{accent:a,hi:'#e9bd72',lo:'#28544c',card1:'#fbf6e7',card2:'#f2ead8',ink:'#2c4a45',
   num1:'#fff9ea',num2:'#f2d191',num3:'#c9964d',up1:'#a6c6a0',up2:'#5f8f73',cool:'#a8d0d8',bg:null});
@@ -57,7 +51,7 @@ const BGPOS=['50% 30%','24% 42%','76% 36%','50% 62%','34% 22%'];
 const bgOf=p=>p.bg??TH.bg;
 const bgPos=(p,c)=>p.bgpos??(p.bg?'50% 30%':BGPOS[Math.floor(hashf(Math.round(c.t0*10),4)*BGPOS.length)]);
 const bgHTML=(p,c,t,o={})=>{const src=bgOf(p);
- if(!src)return '<div class="v-bg v-bgt"></div>';
+ if(!src)return '';
  return `<div class="v-band vp-photobg" style="top:0;height:${ZH}px;box-shadow:none"><img class="m" src="${src}" style="object-position:${bgPos(p,c)};transform:scale(${f3((o.s??1.1)+.012*(t-c.t0))});filter:blur(${o.blur??10}px) brightness(${o.bri??.74}) saturate(.82)"></div><div class="vp-photo-wash"></div>`;};
 function stage(p,c,zf,t,mid=''){if(useHost(p)){p._hostOn=true;const z=zf(t);return hostBox(c.hostTime(t),z.s,z.x,mid)+'<div class="v-botfade"></div>';}return bgHTML(p,c,t)+mid;}
 const ava=(p,t,cx=932,cy=196,d=176)=>{if(HOST.on&&p.avatar!==false){p._hostOn=true;return avatar(t,cx,cy,d);}return '';};
@@ -231,7 +225,7 @@ S('vp-number',{real:()=>true,minDur:2,
 // ====================================================================================================
 const hasAva=p=>HOST.on&&p.avatar!==false;
 const hd=(p,th)=>(p.brow?`<div class="v-brow" style="left:62px;top:150px;${wipe(oc(th/.3))}">${p.brow}</div>`:'')+(p.title?`<div class="v-h v-shadow" style="left:60px;top:208px;font-size:${fitH(p.title,88,hasAva(p)?720:960)}px;${wipe(oc((th-.1)/.35))}">${p.title}</div>`:'');
-const base=(p,c,t)=>bgHTML(p,c,t,{s:1.12,blur:12,bri:.76});   // 吉卜力水彩：无人时默认暮色底板；写了 bg 就用柔和水彩罩染
+const base=(p,c,t)=>bgHTML(p,c,t,{s:1.12,blur:12,bri:.76});   // bg 只负责单镜照片，水彩底板由外壳选择
 const tsOf=(c,its,lead=.35,gap=.7)=>its.map((it,i)=>c.at(it.at)??c.t0+lead+i*Math.min(gap,Math.max(.25,(c.d-lead-.5)/Math.max(1,its.length))));
 // 数字从 0 数到位：'$104' '3.6%' '-6.9%' 都认，前后的符号留着
 const cnt=(v,k)=>{const m=/^([^\d]*)([\d.,]+)(.*)$/.exec(String(v));if(!m)return String(v);const n=parseFloat(m[2].replace(/,/g,'')),dec=(m[2].split('.')[1]??'').length;return m[1]+(n*k).toFixed(dec)+m[3];};

@@ -18,8 +18,8 @@ description: 华尔街式的财经/科技解读短片（1–3 分钟，16:9 横�
 建工程：`node scripts/new_film.mjs <片子目录> --vertical`；想先看 23 个不带口播的场景各长什么样：`--demo-v`。
 竖屏例子：`examples/gold-rates-vertical/`（《打仗黄金反而跌》28.8 秒，横屏口播裁进竖屏，12 镜用了 9 种场景）。
 
-**竖屏新片默认用精装组件 vpro（v2.6）**：二十个 `vp-` 组件加四种会动的道具，一个强调色管全片，有真人口播和没有人出镜两种模式用同一份镜头表。怎么用看 `kit/VERTICAL.md` 最前面那一节，样片 `examples/nvda-vertical/`（《英伟达拒绝老黄回归》，用户点头的第九版，带同一条片的无人版；样片是质量的底，不是模板）；换题目的验证 `examples/gold-rates-vertical/film_vpro.js`。
-**开工第一步是并排对照**：把参考片和自己上一版的同类镜头放大并排，写出差距再动手。那条片连交四版被打回，都是凭印象在改缓动；并排一看，差的是五样：亮度（口播别压黑）、颜色（从口播画面里取，不默认金色）、大小（做大、敢出框）、道具真假（真东西的抠图或生图，不用代码画）、落定后动不动（不动）。
+**竖屏新片默认用吉卜力水彩精装组件**。二十个 `vp-` 组件加四种会动的道具，真人口播与无人出镜共用固定色板。工程内生成道具自动识别竖屏，工程外需要水彩道具时用 `gen_prop.py --style ghibli`。用法见 `kit/VERTICAL.md`，样张在 `previews/ghibli-vertical/render/`。
+**开工先并排核对同类镜头**。检查口播亮度、固定水彩色板、文字大小、道具质感和落定后的稳定性。
 下面"真人口播模式"里的 `host` `swap` `pip` 这些是横屏的做法，竖屏不用。
 
 ## 先选模式：用户有没有给真人视频
@@ -84,7 +84,7 @@ python scripts/mix.py <片子目录> --check                   # 声音还是 te
 - **表演与画幅**：默认云端使用高表达力表演时间轴。按 [出镜流程](references/presenter.md) 和 [动作指南](references/vidu-s3/s3-avatar-prompt-writing/references/prompt-writing.md) 读取首帧与实际口播，给每个出镜镜头写 `prompt` 数组，每段写清眼神、表情、一个主动作及收势，呼应反问、转折和数据重音。云端使用简短动作指令，不直接粘贴七段式长文。漏写时脚本根据台词和逐字时间自动补全。`--dry-run` 检查每镜动作，避免反复点头、手势出框。使用已安装的官方开源版 `--vidu-local` 时，先读 [官方提示词](references/vidu-s3/s3-avatar-prompt-writing/SKILL.md) 和 [详细指南](references/vidu-s3/s3-avatar-prompt-writing/references/prompt-writing.md)，按每镜首帧、语气和动作设计英文提示词序列，写入这一镜的 `prompt`。详见 [出镜流程](references/presenter.md)。横竖屏从 `index.html` 判断，选择与目标画幅一致的图片，竖屏输出 1080×1920。
 - **帧号对齐**：生成片段抽成 `assets/clips/host/NNNN.jpg`，按 `timeline.json` 的 fps 写全局帧号（没出镜的时段用相邻帧顶住），更新 `counts.json`；已生成的镜头按图片/音频/提示词哈希复用，中断后重跑会续查 `task_id`。
 - 挂墙照片、身后换世界（`swap`）、竖屏 `behind` 需要她的逐帧抠像：生成帧之后再跑 `matte.py` + `matte_clean.py`（或先用不依赖抠像的 `scene:'host'` / `pip` / `window`）。
-- 配音和道具使用火山按量接口。项目根目录 `.env` 配置 `VOLC_SPEECH_API_KEY` 和 `ARK_API_KEY`。新片默认 `"tts": "doubao"`、道具 `--provider seedream`，统一 `sticker25d` 画风。Seedream 5.5 请求 1600×1600，输出必须小于 261 万像素。详见 [火山引擎配置](references/volc-media.md)。
+- 配音和道具使用火山按量接口。项目根目录 `.env` 配置 `VOLC_SPEECH_API_KEY` 和 `ARK_API_KEY`。新片默认 `"tts": "doubao"`、道具 `--provider seedream`。横屏道具用 `sticker25d`，竖屏用 `--style ghibli`。Seedream 5.5 请求 1600×1600，输出必须小于 261 万像素。详见 [火山引擎配置](references/volc-media.md)。
 - 项目根目录 `.env` 内的 `VIDU_API_KEY` 用于 Vidu 云端离线生成。只检查镜头用 `--dry-run`，验证本地视频与配音是否匹配用 `--offline --dry-run`，通过后用 `--offline` 抽帧。不要跳过未完成任务或缓存不匹配的提示。备用 MiniMax 使用 `AUTODL_API_KEY`，详情见 `.env.example`。
 
 ## 这份 skill 是什么
@@ -226,9 +226,8 @@ node scripts/render.mjs --dir <片子目录> --video --h 720
 | `strip.py` | 连续帧拼图：一个动作 8 张，查静帧看不出来的穿帮；也用来拆参考片的动作 |
 | `sheet.py` | `--stills` 渲出来的单帧拼成联系表：`python sheet.py <单帧目录> <输出.jpg> <列数> <每格宽> t1,t2,…`；和参考片并排对照用 |
 | `cut_img.py` | 把一张图里的人或东西抠成透明 PNG（本机 isnet 模型，不联网）：`python cut_img.py <图> <输出.png> [最长边]`；`vp-person` 的人像、`props` 的道具都用它 |
-| `gen_prop.py` | 生成一张 sticker25d 透明道具。默认用 Seedream 5.5 按量生图，`--provider codex` 可改用本机 Codex CLI。`python gen_prop.py <输出目录> <名字> "<东西的描述>" ["<这条片的颜色，英文>"] [--dry-run]` |
+| `gen_prop.py` | 生成一张透明道具。横屏默认 `sticker25d`，竖屏用 `--style ghibli`。默认用 Seedream 5.5，`--provider codex` 可改用本机 Codex CLI，`--dry-run` 可预览提示词。 |
 | `gen_host.py` | 按出镜镜头生成数字人并更新帧、`counts.json` 和 `meta.json`。默认 Vidu S3 云端离线版，`--vidu-local <仓库目录>` 使用官方开源 CLI，`--provider minimax` 使用 AutoDL。 |
-| `pick_accent.py` | 从她的一帧或主图里挑强调色：`python pick_accent.py <图>`，给 `KIT_VPRO.theme({accent})` 用 |
 | `motion_check.py` | 镜头运动自检：画面完全不动的时间、定住次数、镜头在动的时间、前后层、推拉比，和参考片的区间比 |
 | `mix.py` | 配音、原声、音效、配乐（配乐给人声让路）→ -14 LUFS；`--check` 量各段响度。时间线里有 `host` 就把口播原声整条当人声 |
 | `host_timeline.py` | 真人口播 → `timeline.json`：faster-whisper 逐词识别，逐字对齐到 script.json 的正文（同音字识别错不影响时刻），`--tail` 片尾多留几秒 |

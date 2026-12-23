@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Generate one transparent sticker25d prop.
+"""生成一张透明道具图。
 默认使用火山方舟 Seedream 5.5 按量生图，1600×1600 透明 PNG，密钥见项目根目录 .env 的 ARK_API_KEY。
 也可以 --provider codex 用本机 Codex CLI 的生图。
 
   python gen_prop.py <输出目录> <名字> "<东西的描述>" ["<这条片的颜色，英文>"] [--style ghibli|sticker25d] [--dry-run] [--provider seedream|codex]
-  竖屏固定画风是吉卜力水彩，默认 --style ghibli；sticker25d 只给旧片/横屏参考用。
+  横屏默认 sticker25d；竖屏工程目录自动使用吉卜力水彩，外部目录用 --style ghibli。
 """
 import argparse
 import json
@@ -21,11 +21,12 @@ import volc_media
 
 load_env()
 
-PALETTE = 'warm cream, deep teal, leaf green, soft rose and muted gold'
-STYLES = ('ghibli', 'sticker25d')
+PALETTE = 'warm cream, coral orange and teal'
+GHIBLI_PALETTE = 'warm cream, deep teal, leaf green, soft rose and muted gold'
+STYLES = ('sticker25d', 'ghibli')
 
 
-def prompt(subject, palette, provider='seedream', style_name='ghibli'):
+def prompt(subject, palette, provider='seedream', style_name='sticker25d'):
     if style_name == 'ghibli':
         style = (
             'Fixed style ghibli watercolor: hand-painted gouache and watercolor illustration, '
@@ -45,8 +46,7 @@ def prompt(subject, palette, provider='seedream', style_name='ghibli'):
             'or additional objects. '
         )
     if provider == 'seedream':
-        return (f'Create a single isolated 2.5D sticker prop depicting {subject}. '
-                f'Palette: {palette}. ' + style +
+        return ('Create a single isolated prop. ' + style +
                 ' Center the complete silhouette with a small transparent margin on all sides. '
                 'Use a transparent background without a floor or scenery. '
                 'Do not add a title, labels, a watermark or a mockup.')
@@ -141,6 +141,15 @@ def seedream_generate(request):
     return tmp
 
 
+def vertical_project(folder):
+    folder = folder.resolve()
+    for root in (folder, *folder.parents):
+        index = root / 'index.html'
+        if index.is_file() and (root / 'lib/vert.css').is_file():
+            return 'vert.css' in index.read_text(encoding='utf-8')
+    return False
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('out', type=Path)
@@ -148,8 +157,8 @@ def main():
     parser.add_argument('subject')
     parser.add_argument('palette', nargs='?')
     parser.add_argument('--visual', type=Path, help='使用片目录的 visual.json 中的配色和贯穿元素')
-    parser.add_argument('--style', choices=STYLES, default=None,
-                        help='道具画风：ghibli 吉卜力水彩（默认，竖屏固定画风）/ sticker25d 旧贴纸')
+    parser.add_argument('--style', choices=STYLES,
+                        help='道具画风：横屏默认 sticker25d，竖屏用 ghibli 吉卜力水彩')
     parser.add_argument('--provider', choices=['seedream', 'codex'],
                         default=os.environ.get('GEN_PROP_PROVIDER') or 'seedream',
                         help='默认 seedream 使用火山方舟按量接口')
@@ -160,8 +169,9 @@ def main():
         parser.error('GEN_PROP_PROVIDER 只能是 seedream 或 codex')
     if not re.fullmatch(r'[\w -]+', args.name) or not args.name.strip():
         parser.error('名字只用中英文、数字、空格、下划线或短横线')
+    vertical = vertical_project(args.out) or (args.visual and vertical_project(args.visual.parent))
     palette = args.palette
-    style = args.style or 'ghibli'
+    style = args.style or 'sticker25d'
     if args.visual:
         visual = json.loads(args.visual.read_text(encoding='utf8'))
         vs = visual.get('道具画风')
@@ -170,8 +180,12 @@ def main():
         if not args.style and vs:
             style = vs
         palette = palette or visual.get('配色画风')
-    request = prompt(args.subject, palette or PALETTE, args.provider, style)
-    if args.visual:
+    if vertical:
+        if args.style and args.style != 'ghibli':
+            parser.error('竖屏工程固定使用 ghibli 水彩道具')
+        style, palette = 'ghibli', GHIBLI_PALETTE
+    request = prompt(args.subject, palette or (GHIBLI_PALETTE if style == 'ghibli' else PALETTE), args.provider, style)
+    if args.visual and visual.get('贯穿元素'):
         request += ' Visual continuity reference only, depict just the requested object: ' + visual['贯穿元素']
     if args.dry_run:
         print(f'[provider={args.provider}]\n{request}')

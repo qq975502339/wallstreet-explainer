@@ -1,6 +1,8 @@
 # Third-party notices
 
-Adapted scripts/commons_logo.py, scripts/commons_photo.py and sample coffee PNGs in kit/demo3/assets/stickers from howoneai/xiaolin-explainer-packaging. No upstream fonts are included. Downloaded media have individual licenses. Check the source and credits before publication.
+Adapted scripts/commons_logo.py, scripts/commons_photo.py and sample coffee PNGs in kit/demo3/assets/stickers from howoneai/xiaolin-explainer-packaging. Downloaded media have individual licenses. Check the source and credits before publication.
+
+The vertical templates bundle Noto Serif SC in WOFF2 format, copyright 2017–2024 Adobe. It is available under the [SIL Open Font License 1.1](kit/assets/fonts/OFL-NotoSerifSC.txt).
 
 MIT License
 

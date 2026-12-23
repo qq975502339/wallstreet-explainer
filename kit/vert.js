@@ -5,7 +5,7 @@
 // 接法：镜头之间一律硬切（enter 不写）；一句话出一样东西，出来的东西留在屏上；东西出现 = 0.3 秒淡入 + 上移。
 // 每个场景的参数写在 help 里；怎么选场景看 kit/VERTICAL.md。
 (()=>{
-const {C,IO,E,lerp,f1,f3,col,num,numHTML,fitPx,stage,appear,hashf}=KIT;
+const {C,IO,E,lerp,f1,f3,num,numHTML,fitPx,stage,appear,hashf}=KIT;
 const W=1080,H=1920,ZH=1574;
 const A=v=>v==null?[]:Array.isArray(v)?v:[v];
 const plain=s=>String(s??'').replace(/<[^>]+>/g,'');
@@ -46,7 +46,7 @@ const ARCS='';
 // ---------- 整帧外壳：水彩底 + 内容 + 底部平台留白带 ----------
 function root(p,inner,o={}){
  const paper=(p.skin??V.skin)==='paper';
- const bg=o.bg??(paper?'<div class="v-bg v-bgp"></div>':'<div class="v-bg v-bgt"></div>');
+ const bg=paper?'<div class="v-bg v-bgp"></div>':o.bg??'<div class="v-bg v-bgt"></div>';
  const bar=V.bar?`<div class="v-bar"></div><div class="v-seam"></div>${V.brand?`<div class="v-brandpill">${V.brand}</div>`:''}`:'';
  return `<div class="v-root v-ghibli${paper?' v-gpaper':''}">${bg}${inner}${bar}</div>`;
 }
@@ -123,14 +123,14 @@ S('v-host-cards',{host:true,real:()=>true,minDur:1.6,
     if(sh==='bar'){w=900;hh=118;x=90;y=1224-n*(hh+18)+i*(hh+18);}
     else{const g=sh==='tall'?24:28;w=Math.min(sh==='tall'?340:413,(940-(n-1)*g)/n);hh=sh==='tall'?440:285;x=W/2-(n*w+(n-1)*g)/2+i*(w+g);y=1250-hh;}
     const st=pop(t,ts[i]);if(!st)return;
-    const cc=it.color?` col" style="--c:${col(it.color)};`:'" style="';
+    const cc=it.color?` col" style="--c:${ccard(it.color)};`:'" style="';
     const tt=it.title?`<div class="tt" style="font-size:${fitH(it.title,sh==='bar'?56:60,w-(sh==='bar'&&it.value?330:36))}px">${it.title}</div>`:'';
     const vv=it.value?numSpan(it.value,fitN(it.value,sh==='bar'?84:108,sh==='bar'?280:w-30),'white'):'';
     const ss=it.sub?`<div class="ss" style="font-size:${fitU(it.sub,34,w-30)}px">${it.sub}</div>`:'';
     h+=sh==='bar'
      ?`<div class="v-chip${cc}left:${x}px;top:${f1(y)}px;width:${w}px;height:${hh}px;flex-direction:row;justify-content:space-between;padding:0 34px;${st}"><div style="text-align:left">${tt}${ss}</div>${vv}</div>`
      :sh==='tall'?`<div class="v-chip${cc}left:${f1(x)}px;top:${y}px;width:${f1(w)}px;height:${hh}px;${st}">${it.img?`<img src="${it.img}">`:''}${vv}${tt}${ss}</div>`
-     :`<div class="v-hcard" style="left:${f1(x)}px;top:${y}px;width:${f1(w)}px;height:${hh}px;${it.color?`--c:${col(it.color)};`:''}${st}">${it.value&&it.title?`<div class="tab">${it.title}</div>`:''}<div class="mm${it.value?'':' han'}" style="font-size:${it.value?Math.min(128,Math.floor(128*(w-50)/Math.max(1,numW(it.value,128)))):fitH(it.title??'',66,w-60)}px">${it.value??it.title??''}</div>${ss}</div>`;
+     :`<div class="v-hcard" style="left:${f1(x)}px;top:${y}px;width:${f1(w)}px;height:${hh}px;${it.color?`--c:${ccard(it.color)};`:''}${st}">${it.value&&it.title?`<div class="tab">${it.title}</div>`:''}<div class="mm${it.value?'':' han'}" style="font-size:${it.value?Math.min(128,Math.floor(128*(w-50)/Math.max(1,numW(it.value,128)))):fitH(it.title??'',66,w-60)}px">${it.value??it.title??''}</div>${ss}</div>`;
    });
    return h;};}
 });
@@ -377,7 +377,8 @@ S('v-bars',{av:true,minDur:1.8,
   const neg=Math.max(0,...vs.map(v=>-v)),pos=Math.max(0,...vs),mixed=neg>0&&pos>0,span=mixed?470:600,x0=50+(mixed?span*neg/(neg+pos):0),mx=mixed?neg+pos:Math.max(neg,pos)||1;
   return t=>{let b=mixed?`<div style="position:absolute;left:${f1(x0-1.5)}px;top:30px;width:3px;height:${f1(ch-60)}px;background:var(--v-ink);opacity:.4"></div>`:'';
    its.forEach((it,i)=>{const k=C((t-ts[i])/.5);if(k<=0)return;const v=vs[i],bw=Math.max(10,span*Math.abs(v)/mx)*E(k),yy=25+i*rh,bh=Math.min(70,rh*.36),left=mixed&&v<0?x0-bw:mixed?x0:50,lx=mixed?Math.max(x0,left+bw)+20:70+bw;
-    const bgc=it.hl?'linear-gradient(180deg,#f2cd86 0%,#dba85e 100%)':it.color==='red'?'linear-gradient(180deg,#e8ad9a 0%,#c7745e 100%)':it.color==='green'?'linear-gradient(180deg,#a9c7a4 0%,#6f9470 100%)':'linear-gradient(180deg,#92b6b2 0%,#4f857b 100%)';
+    const base=ccard(it.color??(it.hl?'gold':'teal'));
+    const bgc=`linear-gradient(180deg,color-mix(in srgb,${base} 58%,#fbf6e7),${base})`;
     b+=`<div style="position:absolute;left:50px;top:${f1(yy+rh*.1)}px;font:600 ${fitU(it.label,48,700)}px Mi,sans-serif;color:var(--v-ink);opacity:${f3(C(k*3))}">${it.label}</div><div style="position:absolute;left:${f1(left)}px;top:${f1(yy+rh*.1+66)}px;width:${f1(bw)}px;height:${f1(bh)}px;border-radius:14px;background:${bgc};box-shadow:0 8px 18px rgba(38,72,66,.14)"></div><div style="position:absolute;left:${f1(lx)}px;top:${f1(yy+rh*.1+66+bh/2-bh*.62)}px;opacity:${f3(C(k*3))}">${numSpan(it.value,bh*1.3,it.hl?'acc':'')}</div>`;});
    return head(p,c,t)+card(y,ch,b,kin(c,t))+source(p,y+ch+32);};}
 });
@@ -388,7 +389,7 @@ S('v-vs',{av:true,minDur:2,
  help:{title:'标题',brow:'小字',left:"上面那块：{title:'存银行', value:'4.9%', sub:'每年有利息', color:'navy', img}",right:"下面那块，同上；再写 at（它出现的时刻）",verdict:"最后的结论块：{text:'利率越高越吃亏', at}"},
  beats:p=>1+(p.verdict?1:0),
  draw(p,c){const y=top0(p),vd=obj(p.verdict),avail=1236-y-(vd?170:0),bh=(avail-70)/2,tr=c.at(p.right.at)??c.t0+c.d*.4,tv=vd?c.at(vd.at)??c.t0+c.d*.75:0;
-  const blk=(o,yy,st)=>`<div class="v-link" style="left:60px;top:${f1(yy)}px;width:960px;height:${f1(bh)}px;--c:${col(o.color??'navy')};${st}">${o.img?`<img src="${o.img}" style="width:${f1(bh)}px">`:''}<div class="bd"><div class="tt" style="font-size:${fitH(o.title,72,o.value?420:820)}px">${o.title}</div>${o.sub?`<div class="ss">${o.sub}</div>`:''}</div>${o.value?`<div style="padding-right:40px">${numSpan(o.value,fitN(o.value,Math.min(190,bh*.6),400),o.vcolor??'')}</div>`:''}</div>`;
+  const blk=(o,yy,st)=>`<div class="v-link" style="left:60px;top:${f1(yy)}px;width:960px;height:${f1(bh)}px;--c:${ccard(o.color??'navy')};${st}">${o.img?`<img src="${o.img}" style="width:${f1(bh)}px">`:''}<div class="bd"><div class="tt" style="font-size:${fitH(o.title,72,o.value?420:820)}px">${o.title}</div>${o.sub?`<div class="ss">${o.sub}</div>`:''}</div>${o.value?`<div style="padding-right:40px">${numSpan(o.value,fitN(o.value,Math.min(190,bh*.6),400),o.vcolor??'')}</div>`:''}</div>`;
   return t=>{let h=head(p,c,t);const s1=pop(t,c.t0+.1),s2=pop(t,tr);
    if(s1)h+=blk(p.left,y,s1);
    if(s2)h+=blk(p.right,y+bh+70,s2)+`<div class="v-badge" style="position:absolute;left:${W/2-48}px;top:${f1(y+bh-13)}px;width:96px;height:96px;font-size:50px;box-shadow:0 0 0 6px rgba(0,0,0,.35)">VS</div>`;
@@ -489,7 +490,7 @@ S('v-chain',{av:true,minDur:2,
 
 // =============== 四、整屏大字、提问、品牌、引语 ===============
 (()=>{
-const {C,E,f1,f3,col,num}=KIT,{S,W,A,pop,times,fitH,fitU,numSpan,fitN,head,headH,source}=KIT_VERT;
+const {C,E,f1,f3,num}=KIT,{S,W,A,pop,times,fitH,fitU,numSpan,fitN,head,headH,source,ccard}=KIT_VERT;
 const top0=p=>150+headH(p)+(headH(p)?36:0);
 
 S('v-title',{minDur:1,
@@ -530,7 +531,7 @@ S('v-brand',{minDur:1.5,
  draw(p,c){const its=A(p.items).slice(0,6),n=its.length,ts=times(c,its,.3),y=top0(p),cols=n<=3?1:2,rows=Math.ceil(n/cols),g=22,cw=(960-(cols-1)*g)/cols,ch=Math.min(cols===1?300:340,(1236-y-(rows-1)*g)/rows),td=c.at(p.dimAt);
   return t=>{KIT_VERT._bot=y+rows*ch+(rows-1)*g;let h=head(p,c,t);
    its.forEach((it,i)=>{const k=C((t-ts[i])/.25);if(k<=0)return;const dim=td!=null&&t>=td&&!it.keep;
-    h+=`<div class="v-tile${dim?' dim':''}" style="left:${f1(60+(i%cols)*(cw+g))}px;top:${f1(y+Math.floor(i/cols)*(ch+g))}px;width:${f1(cw)}px;height:${f1(ch)}px;--c:${col(it.color??it.name)};font-size:${fitH(it.name??'',cols===1?92:72,cw-50)}px;opacity:${f3(C(k*2))};transform:scale(${f3(1.12-.12*E(k))});filter:brightness(${dim?.55:1}) saturate(${dim?.5:1})">${it.img?`<img src="${it.img}">`:''}${it.name??''}${it.sub?`<small>${it.sub}</small>`:''}</div>`;});
+    h+=`<div class="v-tile${dim?' dim':''}" style="left:${f1(60+(i%cols)*(cw+g))}px;top:${f1(y+Math.floor(i/cols)*(ch+g))}px;width:${f1(cw)}px;height:${f1(ch)}px;--c:${ccard(it.color)};font-size:${fitH(it.name??'',cols===1?92:72,cw-50)}px;opacity:${f3(C(k*2))};transform:scale(${f3(1.12-.12*E(k))});filter:brightness(${dim?.55:1}) saturate(${dim?.5:1})">${it.img?`<img src="${it.img}">`:''}${it.name??''}${it.sub?`<small>${it.sub}</small>`:''}</div>`;});
    return h;};}
 });
 

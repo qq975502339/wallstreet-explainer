@@ -51,6 +51,20 @@ class ModelPaths(unittest.TestCase):
         with patch.object(sys, 'argv', [name, *map(str, args)]):
             return runpy.run_path(str(SCRIPTS / name), run_name='__main__')
 
+    def test_prop_orientation(self):
+        out = self.root / 'assets/img'
+        (self.root / 'lib').mkdir()
+        (self.root / 'lib/vert.css').touch()
+        for css, expected in [('kit.css', 'sticker25d'), ('vert.css', 'ghibli')]:
+            (self.root / 'index.html').write_text(f'<link href="lib/{css}">', 'utf8')
+            with patch('sys.stdout', new_callable=io.StringIO) as log:
+                self.script('gen_prop.py', out, 'cup', 'coffee', 'neon-pink', '--dry-run')
+                self.assertIn('Fixed style ' + expected, log.getvalue())
+                if css == 'vert.css':
+                    self.assertNotIn('neon-pink', log.getvalue())
+        with self.assertRaises(SystemExit):
+            self.script('gen_prop.py', out, 'cup', 'coffee', '--style', 'sticker25d', '--dry-run')
+
     def test_upload_isolation(self):
         os.environ['AUTODL_UPLOAD_URL'] = 'https://upload.invalid'
         for header in (None, 'Bearer upload-only'):
