@@ -31,7 +31,7 @@ function copyLib() {
   })) {
     for (const f of files) fs.appendFileSync(path.join(D, 'lib', dest), '\n'+fs.readFileSync(path.join(SK, 'kit', f), 'utf8')+'\n');
   }
-  for (const f of ['fabric.jpg', 'grain.png', 'worldmap.png']) cp(path.join(SK, 'kit/assets', f), path.join(D, 'assets/kit', f));
+  for (const f of ['fabric.jpg', 'grain.png', 'worldmap.png', 'ghibli_v_dusk.jpg', 'ghibli_v_dusk_b.jpg', 'ghibli_v_title.jpg', 'ghibli_v_paper.jpg']) cp(path.join(SK, 'kit/assets', f), path.join(D, 'assets/kit', f));
   for (const f of fs.readdirSync(path.join(SK, 'kit/assets/ph'))) cp(path.join(SK, 'kit/assets/ph', f), path.join(D, 'assets/kit/ph', f));
 }
 function linkFonts() {

@@ -3,7 +3,8 @@
 window.ready=(async()=>{
 const F=await FB.init({counts:['assets/clips/counts.json'],fonts:KIT.FONTS,subMax:12});
 const K=await KIT.use(F);
-await KIT_VERT.use(K,{skin:'dark',pattern:'chart',brand:'竖屏示例'});
+await KIT_VERT.use(K,{skin:'dusk',brand:'竖屏示例'});
+KIT_VPRO.theme();
 const PH='assets/kit/ph/';
 
 await K.film([

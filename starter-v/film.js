@@ -15,11 +15,11 @@ const F=await FB.init({
 });
 const K=await KIT.use(F);
 await KIT_VERT.use(K,{
- skin:'dark',                           // 'dark' 深蓝织物 + 金数字（财经）/ 'paper' 灰紫底 + 米白卡 + 绿重点（生活、消费）；单镜可以写 skin 换
+ skin:'dusk',                           // 固定画风：吉卜力水彩。'dusk' 暮色底板（默认）/ 'paper' 纸面底板；单镜可以写 skin 换
  brand:'',                              // 黑条上沿的小栏目名，不要就留空
  // host:{name:'host',fps:30},          // 有真人口播时打开：assets/clips/host/0001.jpg…（16:9 原片按帧抽），counts.json 里登记帧数；有抠像（assets/cut/host/）才能用 v-host-num
 });
-KIT_VPRO.theme({accent:'#8a86ee', bg:'assets/kit/ph/city.jpg'});   // 强调色：python scripts/pick_accent.py <她的一帧或主图> 挑；bg：没有她的镜头默认垫的图
+KIT_VPRO.theme();                       // 全片固定水彩色板，不再跟主题取色；单镜垫图写 bg:'assets/img/xxx.jpg'
 const PH='assets/kit/ph/';              // 占位素材：先跑通，成片之前全部换掉（--check 会提醒）
 
 await K.film([

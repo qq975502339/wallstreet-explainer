@@ -2,8 +2,8 @@
 window.ready=(async()=>{
 const F=await FB.init({counts:['assets/clips/counts.json'],fonts:KIT.FONTS,subMax:12});
 const K=await KIT.use(F);
-await KIT_VERT.use(K,{skin:'dark',brand:''});
-KIT_VPRO.theme({accent:'#8a86ee',bg:'assets/img/hq_raw.jpg'});
+await KIT_VERT.use(K,{skin:'dusk',brand:''});
+KIT_VPRO.theme();
 await K.film([
  {scene:'vp-ask', until:'@b02', says:'抛问题', lines:['黄金为什么','反而跌']},
  {scene:'vp-bars', until:'@b03', says:'几个数比大小', title:'单季<em>营收</em>', brow:'英伟达 · 亿美元', unit:'亿美元',

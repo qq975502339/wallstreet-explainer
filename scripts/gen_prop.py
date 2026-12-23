@@ -3,7 +3,8 @@
 默认使用火山方舟 Seedream 5.5 按量生图，1600×1600 透明 PNG，密钥见项目根目录 .env 的 ARK_API_KEY。
 也可以 --provider codex 用本机 Codex CLI 的生图。
 
-  python gen_prop.py <输出目录> <名字> "<东西的描述>" ["<这条片的颜色，英文>"] [--dry-run] [--provider seedream|codex]
+  python gen_prop.py <输出目录> <名字> "<东西的描述>" ["<这条片的颜色，英文>"] [--style ghibli|sticker25d] [--dry-run] [--provider seedream|codex]
+  竖屏固定画风是吉卜力水彩，默认 --style ghibli；sticker25d 只给旧片/横屏参考用。
 """
 import argparse
 import json
@@ -20,18 +21,29 @@ import volc_media
 
 load_env()
 
-PALETTE = 'warm cream, coral orange and teal'
+PALETTE = 'warm cream, deep teal, leaf green, soft rose and muted gold'
+STYLES = ('ghibli', 'sticker25d')
 
 
-def prompt(subject, palette, provider='seedream'):
-    style = (
-        'Fixed style sticker25d: 2.5D illustrated sticker, chunky rounded silhouette, '
-        'thin dark brown contour, warm soft gradients, light from top left, '
-        'friendly commercial editorial illustration. '
-        f'Palette: {palette}. Subject: {subject}. '
-        'Centered, generous margin. No floor, cast shadow, text, numbers, logos, watermark '
-        'or additional objects. '
-    )
+def prompt(subject, palette, provider='seedream', style_name='ghibli'):
+    if style_name == 'ghibli':
+        style = (
+            'Fixed style ghibli watercolor: hand-painted gouache and watercolor illustration, '
+            'soft wet-on-wet washes, gentle deep-teal ink contour, visible paper grain, '
+            'warm natural light from top left, muted storybook palette, no hard gloss or neon. '
+            f'Palette: {palette}. Subject: {subject}. '
+            'Centered, generous margin. No floor, cast shadow, text, numbers, logos, watermark '
+            'or additional objects. '
+        )
+    else:
+        style = (
+            'Fixed style sticker25d: 2.5D illustrated sticker, chunky rounded silhouette, '
+            'thin dark brown contour, warm soft gradients, light from top left, '
+            'friendly commercial editorial illustration. '
+            f'Palette: {palette}. Subject: {subject}. '
+            'Centered, generous margin. No floor, cast shadow, text, numbers, logos, watermark '
+            'or additional objects. '
+        )
     if provider == 'seedream':
         return (f'Create a single isolated 2.5D sticker prop depicting {subject}. '
                 f'Palette: {palette}. ' + style +
@@ -136,6 +148,8 @@ def main():
     parser.add_argument('subject')
     parser.add_argument('palette', nargs='?')
     parser.add_argument('--visual', type=Path, help='使用片目录的 visual.json 中的配色和贯穿元素')
+    parser.add_argument('--style', choices=STYLES, default=None,
+                        help='道具画风：ghibli 吉卜力水彩（默认，竖屏固定画风）/ sticker25d 旧贴纸')
     parser.add_argument('--provider', choices=['seedream', 'codex'],
                         default=os.environ.get('GEN_PROP_PROVIDER') or 'seedream',
                         help='默认 seedream 使用火山方舟按量接口')
@@ -147,12 +161,16 @@ def main():
     if not re.fullmatch(r'[\w -]+', args.name) or not args.name.strip():
         parser.error('名字只用中英文、数字、空格、下划线或短横线')
     palette = args.palette
+    style = args.style or 'ghibli'
     if args.visual:
         visual = json.loads(args.visual.read_text(encoding='utf8'))
-        if visual.get('道具画风') != 'sticker25d':
-            parser.error('道具画风只支持 sticker25d')
+        vs = visual.get('道具画风')
+        if vs and vs not in STYLES:
+            parser.error('道具画风只支持 ghibli 或 sticker25d')
+        if not args.style and vs:
+            style = vs
         palette = palette or visual.get('配色画风')
-    request = prompt(args.subject, palette or PALETTE, args.provider)
+    request = prompt(args.subject, palette or PALETTE, args.provider, style)
     if args.visual:
         request += ' Visual continuity reference only, depict just the requested object: ' + visual['贯穿元素']
     if args.dry_run:

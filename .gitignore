@@ -18,3 +18,7 @@ sheets/
 *.webm
 *.m4a
 *.wav
+# 本地吉卜力竖屏渲染示例（生成产物，不入库）
+examples/ghibli-vertical-demo/
+examples/ghibli-vpro-demo/
+examples/ghibli-vpro-story/
